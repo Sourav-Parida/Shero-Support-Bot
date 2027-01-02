@@ -80,7 +80,7 @@ All test cases below are derived strictly from the implemented routes, Pydantic 
 
 ### TC-POS-005: Create Support Ticket via API
 - **Test Case ID:** TC-POS-005
-- **Module Name:** Tickets (`tickets.py`, `ticket_service.py`)
+- **Module Name:** Tickets (`tickets.py`, `customer_ticket_service.py`)
 - **Feature:** Customer Ticket Creation (`POST /tickets`)
 - **Test Scenario:** Customer creates a ticket from an owned conversation and optional owned order.
 - **Testing Technique:** Positive Testing
@@ -325,14 +325,14 @@ All test cases below are derived strictly from the implemented routes, Pydantic 
 - **Test Case ID:** TC-WFL-002
 - **Module Name:** Chat (`chat.py`, `chat_service.py`)
 - **Feature:** Conversation Creation, Messaging & History
-- **Test Scenario:** Start chat without `conversation_id`, send follow-up to `/conversations/{id}/messages`, verify conversation list and message history order.
+- **Test Scenario:** Start chat without `conversation_id`, send a follow-up to `POST /chat` with `conversation_id`, verify conversation list and message history order.
 - **Testing Technique:** End-to-End Functional Testing
 - **Priority:** High
 - **Preconditions:** Customer logged in; LLM/FAQ available (or mocked in test env).
 - **Test Data:** Turn 1: `"What is your return policy?"`; Turn 2: `"How many days do I have?"`
 - **Execution Steps:**
   1. `POST /chat` with Turn 1 -> capture `conversation_id`.
-  2. `POST /conversations/{conversation_id}/messages` with Turn 2.
+  2. `POST /chat` with `conversation_id` with Turn 2.
   3. `GET /conversations` -> verify conversation appears with title derived from Turn 1.
   4. `GET /conversations/{conversation_id}/messages` -> verify 4 messages in chronological order (`customer`, `assistant`, `customer`, `assistant`).
 - **Expected HTTP Status:** `200 OK` for all steps.
@@ -353,9 +353,9 @@ All test cases below are derived strictly from the implemented routes, Pydantic 
 - **Test Data:** Turn 1: `"I want to open a support ticket for a damaged item via email"`; Turn 2: `"yes"`; Turn 3: `"Hello?"`
 - **Execution Steps:**
   1. `POST /chat` with Turn 1 -> verify prompt asks to reply `yes` or `no`.
-  2. `POST /conversations/{id}/messages` with `"yes"`.
+  2. `POST /chat` with `conversation_id` with `"yes"`.
   3. `GET /tickets` -> verify newly created ticket appears.
-  4. `POST /conversations/{id}/messages` with `"Hello?"`.
+  4. `POST /chat` with `conversation_id` with `"Hello?"`.
 - **Expected HTTP Status:** `200 OK`
 - **Expected Response:** Step 2: `"Ticket tkt_... was forwarded for human review. This chat has ended."` Step 4: `"This chat has ended."`
 - **Expected Database/Business Outcome:** Ticket created in `tickets` with `ticket_audit` entries.

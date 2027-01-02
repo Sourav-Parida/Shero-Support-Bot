@@ -20,7 +20,7 @@ FastAPI service with SQLite-backed accounts, conversations, orders, and tickets,
 # 1. Install dependencies
 uv sync
 
-# 2. Seed SQLite and index faq.csv into ChromaDB (skips existing IDs and populated index)
+# 2. Seed an empty SQLite database from CSV files
 uv run python App-Backend/scripts/ingest_all.py
 
 # 3. Start the API server
@@ -31,7 +31,7 @@ Once running:
 - Health check: `http://127.0.0.1:8000/health`
 - Interactive API docs: `http://127.0.0.1:8000/docs`
 
-For an offline-only initial setup without embedding API access, pass `--skip-faq-index` to `ingest_all.py`.
+Ingestion does not build the FAQ index and should be run against an empty database. Use the admin FAQ indexing API below to build the index when needed.
 
 ## Common Tasks
 
@@ -59,10 +59,10 @@ For an offline-only initial setup without embedding API access, pass `--skip-faq
 Interactive schemas are available at `/docs`. Protected routes require a bearer access token unless noted.
 
 - **Authentication**: Customer (`/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me`), Reviewer (`/auth/reviewer/*`, no registration), and Admin (`/admin/login`, `/admin/refresh`, `/admin/logout`). Passwords are Argon2-hashed; JWTs use HS256. Demo accounts (`user1`, `user2`, `user3`, `reviewer1`, `reviewer2`) have passwords matching their usernames.
-- **Chat & Conversations**: `POST /chat`, `GET /conversations`, `GET /conversations/{conversation_id}/messages`, `POST /conversations/{conversation_id}/messages`, `GET /conversations/{conversation_id}/intent`, `GET /conversations/{conversation_id}/summary`, and `DELETE /conversations/{conversation_id}`. Chat responses include `conversation_id`, `answer`, `sources`, and `mode` (`supervisor` or `offline`), and support NDJSON streaming with `stream: true`.
+- **Chat & Conversations**: `POST /chat`, `GET /conversations`, `GET /conversations/{conversation_id}/messages`, and `DELETE /conversations/{conversation_id}`. Chat responses include `conversation_id`, `answer`, `sources`, and `mode` (`supervisor` or `offline`), and support NDJSON streaming with `stream: true`.
 - **Orders & Tickets**: `GET /orders`, `GET /orders/{order_id}`, `POST /tickets`, `GET /tickets`, `GET /tickets/{ticket_id}`. Reviewers use `/reviewer/tickets` to list, inspect, and publish final decisions/replies. Admins use `/admin/tickets` and `GET /admin/reviewers`.
 - **Analytics**: `GET /admin/monitor` (admin bearer token) accepts optional `start_date` and `end_date` (`YYYY-MM-DD`, inclusive UTC) and returns intent counts/percentages, tickets created, resolution rate, open tickets, and legacy all-time monitor fields.
-- **Evaluations**: `POST /admin/evaluations/run` (`{"kind": "offline" | "live" | "expanded"}`), `GET /admin/evaluations/reports`, and `GET /admin/evaluations/reports/latest` (admin only).
+- **Evaluations**: `POST /admin/evaluations/run` (`{"kind": "offline" | "live" | "expanded"}`) and `GET /admin/evaluations/reports` (admin only).
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the complete route table, ticket states, and graph details.
 

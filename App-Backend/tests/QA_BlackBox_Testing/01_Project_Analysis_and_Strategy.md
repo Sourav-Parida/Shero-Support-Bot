@@ -11,7 +11,7 @@
 The system follows a **client-server layered architecture**:
 - **Presentation Layer (`App-Frontend`):** A Streamlit web application (`app.py`) communicating with the backend exclusively over HTTP (`api_client.py`). Customer portal supports login, chat, and ticket tracking; `/admin` and `/reviewer` login pages exist, while their dashboards are documented as placeholders.
 - **API Layer (`App-Backend/src/shero_backend/api/`):** FastAPI application (`main.py`) with lifespan `init_db()` and modular routers (`auth.py`, `admin.py`, `admin_tickets.py`, `chat.py`, `tickets.py`, `faq_index.py`).
-- **Service Layer (`services/`):** Business orchestration (`chat_service.py`, `conversation_service.py`, `conversation_summary.py`, `order_service.py`, `ticket_service.py`).
+- **Service Layer (`services/`):** Business orchestration (`chat_service.py`, `conversation_service.py`, `conversation_summary.py`, `order_service.py`, `customer_ticket_service.py`).
 - **AI/Agent Layer (`agents/`, `tools/`, `rag/`):**
   - LangGraph state machine (`graph.py`) with a `supervisor` node (`supervisor.py`) that routes to `search_faq`, `lookup_order`, `list_orders`, `create_ticket` (`draft_ticket` -> `confirm_ticket`), or direct `reply`.
   - Hybrid RAG (`hybrid_retriever.py`): tries ChromaDB semantic search (`semantic_retriever.py`, `gemini-embedding-001`, threshold `0.70`), falls back to TF-IDF/keyword search (`keyword_retriever.py`, threshold `0.20`), and finally returns an escalation miss message.
@@ -25,7 +25,7 @@ The system follows a **client-server layered architecture**:
 | `api/routes/chat.py` | Starting/continuing chats (JSON or NDJSON streaming), listing conversations, reading messages, deleting conversations. |
 | `api/main.py` | App initialization, `/health`, and customer-scoped `/orders` and `/orders/{order_id}`. |
 | `api/routes/tickets.py` | Customer ticket creation/listing/detail (hiding unpublished drafts) and reviewer queue, claim/drafting (`PATCH`), and publishing (`POST /publish`). |
-| `api/routes/admin_tickets.py` | Admin listing of active reviewers, all tickets, ticket assignment/reassignment, ticket updates, conversation inspection, and audit logs. |
+| `api/routes/admin_tickets.py` | Admin listing of active reviewers and tickets, ticket assignment/reassignment, conversation inspection, and audit logs. |
 | `api/routes/faq_index.py` | Admin CSV upload (`POST /admin/faq-index`) and re-ingestion (`POST /admin/faq-index/reingest`) into ChromaDB. |
 
 ### 3. Complete API Endpoint Inventory
@@ -54,7 +54,6 @@ The system follows a **client-server layered architecture**:
 | `POST` | `/chat` | Customer Bearer | JSON: `message` (1–4000), `conversation_id` (opt), `stream` (bool, default `false`) | `200` `{"conversation_id", "answer", "sources"}` or `application/x-ndjson` stream |
 | `GET` | `/conversations` | Customer Bearer | None | `200` list of `{"id", "title", "created_at"}` |
 | `GET` | `/conversations/{conversation_id}/messages` | Customer Bearer | Path: `conversation_id` | `200` list of message objects (`id`, `sender`, `content`, `intent`, `source_type`, `sources`, `steps`, `seconds`, `created_at`) |
-| `POST` | `/conversations/{conversation_id}/messages` | Customer Bearer | Path: `conversation_id`; JSON: `message` (1–4000), `stream` (bool) | `200` `{"conversation_id", "answer", "sources"}` or NDJSON stream |
 | `DELETE` | `/conversations/{conversation_id}` | Customer Bearer | Path: `conversation_id` | `200` `{"deleted": true, "conversation_id"}` |
 | `GET` | `/orders` | Customer Bearer | None | `200` list of owned `Order` dicts |
 | `GET` | `/orders/{order_id}` | Customer Bearer | Path: `order_id` (trimmed & uppercased) | `200` owned `Order` dict |
@@ -74,7 +73,6 @@ The system follows a **client-server layered architecture**:
 | `GET` | `/admin/tickets/{ticket_id}` | Admin Bearer | Path: `ticket_id` | `200` reviewer ticket dict |
 | `GET` | `/admin/conversations/{conversation_id}/messages` | Admin Bearer | Path: `conversation_id` | `200` list of message dicts |
 | `PATCH` | `/admin/tickets/{ticket_id}/assign` | Admin Bearer | JSON: `reviewer_id` | `200` reviewer ticket dict |
-| `PATCH` | `/admin/tickets/{ticket_id}` | Admin Bearer | JSON: `status` (opt), `decision` (opt), `published_reply` (opt, max 10000) | `200` reviewer ticket dict |
 | `GET` | `/admin/tickets/{ticket_id}/audit` | Admin Bearer | Path: `ticket_id` | `200` chronological list of audit entries |
 | `POST` | `/admin/faq-index` | Admin Bearer | Raw `text/csv` body (nonempty, <= 2 MB) | `200` ingestion summary dict |
 | `POST` | `/admin/faq-index/reingest` | Admin Bearer | None | `200` ingestion summary dict |
@@ -91,7 +89,7 @@ SQLAlchemy models in `models/`:
 8. `ticket_audit` (`TicketAudit`): `id`, `ticket_id` (FK -> `tickets.id`), `actor_id` (FK -> `users.id`), `action`, `changes` (JSON string), `created_at`.
 
 ### 5. Chatbot Workflow
-1. Customer sends `POST /chat` or `POST /conversations/{id}/messages`.
+1. Customer sends `POST /chat` (with `conversation_id` for follow-ups).
 2. `chat_service.py` validates active customer, strips message, loads conversation history (or creates `"New conversation"`), and runs LangGraph (`MemorySaver` in-process).
 3. `input_route` checks:
    - `chat_closed` -> `"This chat has ended."`
@@ -111,10 +109,9 @@ SQLAlchemy models in `models/`:
   - `GET /admin/monitor` is a placeholder returning `{}`.
   - `review_graph` pauses at `interrupt()`, and no API route resumes it; reviewer workflow uses `/reviewer/tickets` instead.
   - `redact_message` in `agents/llm.py` exists but is not wired into `chat_service.py` or `graph.py`.
-  - Admin `PATCH /admin/tickets/{ticket_id}` does not enforce a strict state transition graph.
 - **Potential Edge Case / Unverified Behavior Observed:**
   - `DELETE /conversations/{conversation_id}` deletes `Message` rows and the `Conversation` row, but does **not** check for or delete referencing `Ticket` rows. With `PRAGMA foreign_keys=ON`, deleting a conversation that has a ticket will raise an unhandled `IntegrityError` (500).
-  - `POST /chat` and `POST /conversations/{id}/messages` use `Field(min_length=1, max_length=4000)`, which passes `"   "` (whitespace-only) through Pydantic, then `chat_service` raises `ValueError("Message must not be empty")` -> mapped to HTTP `422`.
+  - `POST /chat` uses `Field(min_length=1, max_length=4000)`, which passes `"   "` (whitespace-only) through Pydantic, then `chat_service` raises `ValueError("Message must not be empty")` -> mapped to HTTP `422`.
   - No explicit HTTP timeout is configured on `ChatGoogleGenerativeAI` in `config/genai.py` (relies on SDK defaults).
 
 ---

@@ -31,7 +31,7 @@ App-Backend/
 │   ├── shero_support.db               # Runtime SQLite database (gitignored)
 │   └── faq_index/                     # Runtime ChromaDB FAQ vector index (gitignored)
 ├── scripts/
-│   ├── ingest_all.py                  # Insert missing CSV records and initialize the FAQ index (--skip-faq-index supported)
+│   ├── ingest_all.py                  # Insert CSV records into an empty database
 │   └── reset_all.py                   # Remove SQLite DB (and WAL/SHM/journal files) and ChromaDB FAQ store
 ├── src/shero_backend/
 │   ├── agents/
@@ -43,8 +43,8 @@ App-Backend/
 │   │   ├── llm.py                     # Model calls and response formatting
 │   │   └── prompts.py                 # Agent prompts
 │   ├── analytics/
-│   │   ├── queries.py                 # SQL queries for monitor analytics
-│   │   └── service.py                 # monitor_analytics aggregation and filtering
+│   │   ├── monitor_queries.py         # SQL queries for monitor analytics
+│   │   └── monitor_service.py         # Monitor metrics aggregation and filtering
 │   ├── api/
 │   │   ├── main.py                    # FastAPI app, lifespan init_db, router registration, health and order routes
 │   │   └── routes/
@@ -56,6 +56,8 @@ App-Backend/
 │   │       ├── faq_index.py           # Admin FAQ indexing routes
 │   │       └── evaluations.py         # Admin RAG evaluation trigger and report routes
 │   ├── auth/
+│   │   ├── admin_service.py           # Administrator account and session rules
+│   │   ├── auth_service.py            # Shared authentication and session operations
 │   │   └── tokens.py                  # JWT creation, validation, and hashing
 │   ├── config/
 │   │   ├── genai.py                   # Google GenAI client configuration
@@ -87,10 +89,11 @@ App-Backend/
 │   │   ├── chat_service.py            # Chat graph execution and message persistence
 │   │   ├── conversation_service.py    # Customer conversation operations
 │   │   ├── conversation_summary.py    # Server-side conversation summaries
-│   │   ├── intents.py                 # Intent prioritization and conversation intent calculation
 │   │   ├── order_service.py           # Customer validation and owned-order lookup
 │   │   ├── safety.py                  # Local PII redaction and deterministic escalation checks
-│   │   └── ticket_service.py          # Shared ticket creation, validation, and reviewer assignment
+│   │   ├── admin_tickets_service.py   # Admin ticket management and audit history
+│   │   ├── customer_ticket_service.py # Ticket creation and customer ticket reads
+│   │   └── reviewer_ticket_service.py # Reviewer queue and reply publishing
 │   └── tools/
 │       └── search_faq.py, order_lookup.py, create_ticket.py, ticket_review.py
 └── tests/                             # Backend pytest suite
@@ -130,9 +133,6 @@ Except for registration, login, refresh, and health, routes require an appropria
 | `POST` | `/chat` | Start or continue a chat; optional `stream: true` returns NDJSON events | Customer |
 | `GET` | `/conversations` | List own conversations | Customer |
 | `GET` | `/conversations/{conversation_id}/messages` | Read owned conversation messages | Customer |
-| `GET` | `/conversations/{conversation_id}/intent` | Calculate primary intent of an owned conversation | Customer |
-| `GET` | `/conversations/{conversation_id}/summary` | Preview masked summary; `?download=true` returns a text attachment | Customer |
-| `POST` | `/conversations/{conversation_id}/messages` | Send follow-up; supports NDJSON streaming | Customer |
 | `DELETE` | `/conversations/{conversation_id}` | Delete an owned conversation | Customer |
 | `GET` | `/orders` | List owned orders | Customer |
 | `GET` | `/orders/{order_id}` | Read one owned order | Customer |
@@ -159,13 +159,11 @@ Reviewer list and detail routes are available to authenticated reviewers. Final 
 | `GET` | `/admin/tickets/{ticket_id}` | Inspect a ticket and summary | Admin |
 | `GET` | `/admin/conversations/{conversation_id}/messages` | Inspect conversation messages | Admin |
 | `PATCH` | `/admin/tickets/{ticket_id}/assign` | Assign or reassign to an active reviewer | Admin |
-| `PATCH` | `/admin/tickets/{ticket_id}` | Update status, decision, or an already-published reply | Admin |
 | `GET` | `/admin/tickets/{ticket_id}/audit` | Read ticket audit events | Admin |
 | `POST` | `/admin/faq-index` | Replace FAQ index with uploaded CSV content | Admin |
 | `POST` | `/admin/faq-index/reingest` | Replace FAQ index from configured CSV | Admin |
 | `POST` | `/admin/evaluations/run` | Run `offline`, `live`, or `expanded` evaluation (waits for completion) | Admin |
 | `GET` | `/admin/evaluations/reports` | List saved timestamped JSON evaluation reports | Admin |
-| `GET` | `/admin/evaluations/reports/latest` | Read the latest evaluation report | Admin |
 
 ---
 
@@ -173,7 +171,6 @@ Reviewer list and detail routes are available to authenticated reviewers. Final 
 
 The supervisor classifies the current customer message in the same model call used for routing. It binds LangChain `@tool` definitions, while the LangGraph nodes execute requests and supply authenticated customer context. Customer identity is never exposed as a model argument. Direct responses carry JSON intent and reply; tool calls carry an intent argument removed before executing the graph node. Missing, invalid, or conflicting labels become `unknown`. For ticket confirmations, recognized yes/no replies are labeled `human_handoff` and unrecognized replies `unknown`; closed chats also use `unknown`.
 
-The conversation intent endpoint calculates its result on demand: `human_handoff` takes priority, followed by `complaint`, then the most frequent non-greeting intent (most recent breaks ties). Greetings count only when no substantive intent exists; unknown and legacy labels are ignored.
 
 The supervisor chooses a direct reply, `search_faq`, `lookup_order`, `list_orders`, or `create_ticket`. Lookup nodes flow to result formatting; a ticket request creates a customer-confirmation draft and ends the turn. On the next message, the graph routes a pending draft to confirmation, which creates the ticket for the reviewer queue.
 
@@ -189,7 +186,7 @@ FAQ replies are formatted from retrieved article data, not generated by the LLM.
 
 ## 5. Ticket Creation & States
 
-Both the customer API and chatbot tool delegate to `ticket_service.create_ticket`. It validates the customer and conversation, checks order ownership, summarizes conversation messages, chooses an active reviewer with the fewest open tickets (ties by ID), and creates the ticket and audit records in the caller's transaction. SQLite assignment uses a transaction-scoped writer lock; if no reviewer is active, the ticket is queued and audited.
+Both the customer API and chatbot tool delegate to `customer_ticket_service.create_ticket`. It validates the customer and conversation, checks order ownership, summarizes conversation messages, chooses an active reviewer with the fewest open tickets (ties by ID), and creates the ticket and audit records in the caller's transaction. SQLite assignment uses a transaction-scoped writer lock; if no reviewer is active, the ticket is queued and audited.
 
 | Status | Main workflow |
 |---|---|
@@ -209,6 +206,6 @@ Both the customer API and chatbot tool delegate to `ticket_service.create_ticket
 
 FAQ search tries ChromaDB semantic retrieval first, then TF-IDF keyword search, and otherwise returns a miss for an escalation offer. SQLAlchemy models define `users`, user sessions, blacklisted tokens, `orders`, `conversations`, `messages`, `tickets`, and `ticket_audit`; FAQ vectors live in ChromaDB (`App-Backend/data/faq_index/`).
 
-- `ingest_all.py` inserts missing CSV IDs without overwriting existing rows and initializes ChromaDB only if empty (use `--skip-faq-index` to skip embeddings).
+- `ingest_all.py` inserts CSV records into an empty database; it does not build the FAQ index.
 - `reset_all.py` deletes **both** the SQLite database (`-wal`, `-shm`, `-journal` included) **and** the ChromaDB FAQ directory.
 - See the [root README](../README.md) before resetting data.

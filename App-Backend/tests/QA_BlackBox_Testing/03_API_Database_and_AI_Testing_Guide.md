@@ -80,63 +80,53 @@
    - **Headers:** `Authorization: Bearer <customer_token>`
    - **Valid:** `200` list of message objects.
    - **Invalid/Errors:** Nonexistent or unowned `conversation_id` -> `404`.
-10. **`POST /conversations/{conversation_id}/messages`**
-    - **Headers:** `Authorization: Bearer <customer_token>`, `Content-Type: application/json`
-    - **Body:** `{"message": str (1..4000), "stream": bool (default false)}`
-    - **Valid:** `200` `{"conversation_id", "answer", "sources"}`
-    - **Invalid/Errors:** Nonexistent/unowned `conversation_id` -> `404`; empty/whitespace/over-limit `message` -> `422`.
-11. **`DELETE /conversations/{conversation_id}`**
+10. **`DELETE /conversations/{conversation_id}`**
     - **Headers:** `Authorization: Bearer <customer_token>`
     - **Valid:** `200` `{"deleted": true, "conversation_id": "..."}`
     - **Invalid/Errors:** Nonexistent/unowned `conversation_id` -> `404`. *(Note: if a ticket references this conversation, SQLite FK constraint may raise 500.)*
-12. **`GET /orders`** & **`GET /orders/{order_id}`**
+11. **`GET /orders`** & **`GET /orders/{order_id}`**
     - **Headers:** `Authorization: Bearer <customer_token>`
     - **Valid:** `200` list of owned orders / single owned order dict (`order_id` is trimmed and uppercased).
     - **Invalid/Errors:** Nonexistent or another customer's `order_id` -> `404`.
 
 #### C. Tickets & FAQ Index
-13. **`POST /tickets`**
+12. **`POST /tickets`**
     - **Headers:** `Authorization: Bearer <customer_token>`, `Content-Type: application/json`
     - **Body:** `{"conversation_id": str, "order_id": str | null}`
     - **Valid:** `201` customer ticket dict (`decision: null`, `reply: null`).
     - **Invalid/Errors:** Nonexistent/unowned `conversation_id` or `order_id` -> `404`.
-14. **`GET /tickets`** & **`GET /tickets/{ticket_id}`**
+13. **`GET /tickets`** & **`GET /tickets/{ticket_id}`**
     - **Headers:** `Authorization: Bearer <customer_token>`
     - **Valid:** `200` owned ticket(s); `decision` & `reply` remain `null` until `reply_published_at` is set.
     - **Invalid/Errors:** Unowned or nonexistent `ticket_id` -> `404`.
-15. **`GET /reviewer/tickets`**
+14. **`GET /reviewer/tickets`**
     - **Headers:** `Authorization: Bearer <reviewer_token>`
     - **Query Params:** `status` (optional str), `assignment` (`all` | `mine` | `unassigned`, default `all`)
     - **Valid:** `200` list of reviewer ticket dicts (includes `summary`, `draft_reply`, `customer_id`).
     - **Invalid/Errors:** Invalid `assignment` value (e.g. `other`) -> `422`.
-16. **`GET /reviewer/tickets/{ticket_id}`**
+15. **`GET /reviewer/tickets/{ticket_id}`**
     - **Headers:** `Authorization: Bearer <reviewer_token>`
     - **Valid:** `200` reviewer ticket dict + `messages` array.
     - **Invalid/Errors:** Nonexistent `ticket_id` -> `404`.
-17. **`PATCH /reviewer/tickets/{ticket_id}`**
+16. **`PATCH /reviewer/tickets/{ticket_id}`**
     - **Headers:** `Authorization: Bearer <reviewer_token>`, `Content-Type: application/json`
     - **Body:** `{"decision": "refund"|"return"|"replacement"|"out_of_policy"|"more_information_needed"|null, "draft_reply": str (max 10000)|null}`
     - **Valid:** `200` updated ticket with `status: "in_review"`.
     - **Invalid/Errors:** Assigned to another reviewer -> `403`; already published -> `409`; empty body, `null` field value, or whitespace-only `draft_reply` -> `422`.
-18. **`POST /reviewer/tickets/{ticket_id}/publish`**
+17. **`POST /reviewer/tickets/{ticket_id}/publish`**
     - **Headers:** `Authorization: Bearer <reviewer_token>`
     - **Valid:** `200` (`status` becomes `pending_customer`, `rejected`, or `pending_action`).
     - **Invalid/Errors:** Not assigned to caller -> `403`; already published -> `409`; missing `decision` or `draft_reply` -> `422`.
-19. **`GET /admin/reviewers`**, **`GET /admin/tickets`**, **`GET /admin/tickets/{ticket_id}`**, **`GET /admin/conversations/{conversation_id}/messages`**, **`GET /admin/tickets/{ticket_id}/audit`**
+18. **`GET /admin/reviewers`**, **`GET /admin/tickets`**, **`GET /admin/tickets/{ticket_id}`**, **`GET /admin/conversations/{conversation_id}/messages`**, **`GET /admin/tickets/{ticket_id}/audit`**
     - **Headers:** `Authorization: Bearer <admin_token>`
     - **Valid:** `200` respective lists/dicts.
     - **Invalid/Errors:** Nonexistent `ticket_id` or `conversation_id` -> `404`; invalid `status` query on `/admin/tickets` -> `422`.
-20. **`PATCH /admin/tickets/{ticket_id}/assign`**
+19. **`PATCH /admin/tickets/{ticket_id}/assign`**
     - **Headers:** `Authorization: Bearer <admin_token>`, `Content-Type: application/json`
     - **Body:** `{"reviewer_id": str}`
     - **Valid:** `200` (`queued` -> `assigned`; existing reviewer -> `reassigned` and clears `resolved_at`).
     - **Invalid/Errors:** Nonexistent ticket -> `404`; nonexistent/inactive/non-reviewer `reviewer_id` -> `422`.
-21. **`PATCH /admin/tickets/{ticket_id}`**
-    - **Headers:** `Authorization: Bearer <admin_token>`, `Content-Type: application/json`
-    - **Body:** `{"status": Status|null, "decision": Decision|null, "published_reply": str (max 10000)|null}`
-    - **Valid:** `200` updated ticket (sets `resolved_at` if `status` in `{"resolved", "rejected"}`, else clears it).
-    - **Invalid/Errors:** Updating `published_reply` before `reply_published_at` is set -> `409`; empty/null fields or blank `published_reply` -> `422`.
-22. **`POST /admin/faq-index`** & **`POST /admin/faq-index/reingest`**
+20. **`POST /admin/faq-index`** & **`POST /admin/faq-index/reingest`**
     - **Headers:** `Authorization: Bearer <admin_token>` (+ `Content-Type: text/csv` for `/admin/faq-index`)
     - **Valid:** `200` ingestion summary.
     - **Invalid/Errors:** Empty CSV or > 2,000,000 bytes or invalid CSV columns -> `422`.
@@ -170,7 +160,7 @@
 | 4 | **Irrelevant Question** | `"What is the capital of France?"` | Supervisor replies directly (`route: "reply"`) politely redirecting or declining; `sources: []`. |
 | 5 | **Empty / Whitespace Message** | `""` or `"   \n\t  "` | `""` -> `422` (Pydantic `min_length=1`); `"   \n\t  "` -> `422` (`"Message must not be empty"` from `chat_service`). |
 | 6 | **Very Long Message** | `4000` chars (valid boundary) vs `4001` chars | `4000` chars -> `200 OK`; `4001` chars -> `422 Unprocessable Entity`. |
-| 7 | **Multiple Conversation Turns** | Send Turn 1 -> `POST /conversations/{id}/messages` Turn 2 -> Turn 3 | Same `conversation_id`; `GET /conversations/{id}/messages` returns 6 messages in chronological order (`customer`, `assistant`, ...). |
+| 7 | **Multiple Conversation Turns** | Send Turn 1 -> `POST /chat` with `conversation_id` for Turn 2 -> Turn 3 | Same `conversation_id`; `GET /conversations/{id}/messages` returns 6 messages in chronological order (`customer`, `assistant`, ...). |
 | 8 | **Context Retention** | Turn 1: `"I want to create a support ticket for damaged item via email"` -> Turn 2: `"yes"` | Graph state (`MemorySaver` keyed by `conversation_id`) retains `pending_ticket`; Turn 2 triggers `confirm_ticket` -> creates ticket & closes chat. |
 | 9 | **Incorrect / Nonexistent Order ID** | `"Check order ORD-999999"` (twice in a row) | Turn 1: `"I couldn't find that order. Please check the ID."` Turn 2 (`failures >= 2`): appends `"Would you like human support?"`. |
 | 10 | **LLM API Failure** | Gemini API raises exception (invalid key / 500 / network error) | `supervisor_node` catches `Exception` and returns graceful fallback: `"I'm having trouble right now. Please try again or ask for human support."` (`200 OK`). |
