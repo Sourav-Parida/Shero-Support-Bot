@@ -17,7 +17,7 @@ def _display_order_value(key, value):
 
     if key in DATE_FIELDS:
         try:
-            return date.fromisoformat(str(value)).strftime("%d-%m-%Y")
+            return date.fromisoformat(str(value)).strftime("%d %b %Y")
         except ValueError:
             pass
 

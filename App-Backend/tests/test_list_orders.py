@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from shero_backend.agents import graph, nodes, supervisor
 from shero_backend.models.order import Order
 from shero_backend.models.user import User
+from shero_backend.services.safety import redact
 from shero_backend.tools.order_lookup import list_orders
 
 
@@ -44,11 +45,12 @@ def test_list_orders_is_customer_scoped_and_contains_details(monkeypatch):
     monkeypatch.setattr(nodes, "_allowed_orders", set())
     assert graph.list_orders_node({"customer_id": "one"})["tool_results"][0]["result"]["orders"] == []
     reply = graph.format_result({"tool_results": [{"name": "list_orders", "result": result}]})["reply"]
+    reply, _ = redact(reply)
     assert "Customer ID:" not in reply and "Product SKU:" not in reply
-    assert "Order number: one  \nOrdered date: 01-01-2026" in reply
+    assert "Order number: one  \nOrdered date: 01 Jan 2026" in reply
     assert "Quantity: 2" in reply
     assert "Order total: 20" in reply
-    assert "Estimated delivery: 05-01-2026" in reply
+    assert "Estimated delivery: 05 Jan 2026" in reply
     engine.dispose()
 
 

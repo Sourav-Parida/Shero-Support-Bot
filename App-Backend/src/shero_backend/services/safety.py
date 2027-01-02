@@ -10,10 +10,10 @@ SECRET = re.compile(
     r"\b\s*(?:is|was|number|code|:|=|-)?\s*([^\s,;.!?]+(?:[ -]\d{3,})*)"
 )
 RISK = re.compile(r"(?i)\b(lawyer|lawsuit|sue|legal action|legal threat|chargeback|payment dispute|"
-                  r"dispute (?:my |the )?(?:payment|charge)|unsafe|safety|injur(?:y|ed)|hazard|fire|"
-                  r"electrocute[ds]?|burn(?:ed|t)?)\b")
+                    r"dispute (?:my |the )?(?:payment|charge)|unsafe|safety|injur(?:y|ed)|hazard|fire|"
+                    r"electrocute[ds]?|burn(?:ed|t)?)\b")
 DISSATISFACTION = re.compile(r"(?i)\b(unhappy|dissatisfied|unacceptable|still not (?:fixed|resolved)|"
-                             r"not resolved|again|terrible|frustrated)\b")
+                            r"not resolved|again|terrible|frustrated)\b")
 
 
 def redact(text: str) -> tuple[str, bool]:
