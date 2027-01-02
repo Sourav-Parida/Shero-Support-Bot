@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="5" failures="0" skipped="0" tests="5" time="11.794" timestamp="2026-12-30T17:56:51.321084+05:30" hostname="F81W7R3"><testcase classname="QA_BlackBox_Testing.test_blackbox_api" name="test_health_check" time="0.452"><error message="failed on setup with &quot;AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'&quot;">tmp_path = WindowsPath('C:/Users/10880891/AppData/Local/Temp/pytest-of-10880891/pytest-415/test_health_check0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000022A7DFCF5C0&gt;
+
+    @pytest.fixture()
+    def test_env(tmp_path, monkeypatch):
+        """Create an isolated SQLite database and configure test secrets."""
+        monkeypatch.setenv("JWT_SECRET_KEY", "qa_test_secret_key_at_least_32_chars_long")
+        monkeypatch.setenv("ADMIN_USERNAME", "qa_admin")
+        monkeypatch.setenv("ADMIN_PASSWORD", "QaAdminPass123!")
+    
+        db_path = tmp_path / "qa_test_support.db"
+        engine = make_engine(db_path)
+        init_db(engine)
+        TestingSessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+    
+        hasher = PasswordHasher()
+        with TestingSessionLocal() as db:
+            u1 = User(id="usr_1", name="user1", email="user1@example.com",
+                      password_hash=hasher.hash("user1"), role="customer", is_active=True)
+            u2 = User(id="usr_2", name="user2", email="user2@example.com",
+                      password_hash=hasher.hash("user2"), role="customer", is_active=True)
+            r1 = User(id="rev_1", name="reviewer1", email="rev1@example.com",
+                      password_hash=hasher.hash("reviewer1"), role="reviewer", is_active=True)
+            r2 = User(id="rev_2", name="reviewer2", email="rev2@example.com",
+                      password_hash=hasher.hash("reviewer2"), role="reviewer", is_active=True)
+            o1 = Order(
+                order_id="ORD-1001", customer_id="usr_1", order_date="2026-01-01",
+                product_sku="SKU-1", product_name="Wireless Mouse", quantity=1,
+                unit_price=Decimal("29.99"), order_total=Decimal("29.99"),
+                order_status="shipped", dispatched_date="2026-01-02",
+                estimated_delivery_date="2026-01-05", delivered_date=None,
+            )
+            db.add_all([u1, u2, r1, r2])
+            db.flush()
+            db.add(o1)
+            db.commit()
+    
+        def override_get_db():
+            with TestingSessionLocal() as db:
+                yield db
+    
+        app.dependency_overrides[get_db] = override_get_db
+&gt;       monkeypatch.setattr(graph_module, "_chat_session_factory", TestingSessionLocal)
+E       AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'
+
+QA_BlackBox_Testing\test_blackbox_api.py:66: AttributeError</error></testcase><testcase classname="QA_BlackBox_Testing.test_blackbox_api" name="test_register_login_refresh_logout_workflow" time="0.435"><error message="failed on setup with &quot;AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'&quot;">tmp_path = WindowsPath('C:/Users/10880891/AppData/Local/Temp/pytest-of-10880891/pytest-415/test_register_login_refresh_lo0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000022A7E0D0C30&gt;
+
+    @pytest.fixture()
+    def test_env(tmp_path, monkeypatch):
+        """Create an isolated SQLite database and configure test secrets."""
+        monkeypatch.setenv("JWT_SECRET_KEY", "qa_test_secret_key_at_least_32_chars_long")
+        monkeypatch.setenv("ADMIN_USERNAME", "qa_admin")
+        monkeypatch.setenv("ADMIN_PASSWORD", "QaAdminPass123!")
+    
+        db_path = tmp_path / "qa_test_support.db"
+        engine = make_engine(db_path)
+        init_db(engine)
+        TestingSessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+    
+        hasher = PasswordHasher()
+        with TestingSessionLocal() as db:
+            u1 = User(id="usr_1", name="user1", email="user1@example.com",
+                      password_hash=hasher.hash("user1"), role="customer", is_active=True)
+            u2 = User(id="usr_2", name="user2", email="user2@example.com",
+                      password_hash=hasher.hash("user2"), role="customer", is_active=True)
+            r1 = User(id="rev_1", name="reviewer1", email="rev1@example.com",
+                      password_hash=hasher.hash("reviewer1"), role="reviewer", is_active=True)
+            r2 = User(id="rev_2", name="reviewer2", email="rev2@example.com",
+                      password_hash=hasher.hash("reviewer2"), role="reviewer", is_active=True)
+            o1 = Order(
+                order_id="ORD-1001", customer_id="usr_1", order_date="2026-01-01",
+                product_sku="SKU-1", product_name="Wireless Mouse", quantity=1,
+                unit_price=Decimal("29.99"), order_total=Decimal("29.99"),
+                order_status="shipped", dispatched_date="2026-01-02",
+                estimated_delivery_date="2026-01-05", delivered_date=None,
+            )
+            db.add_all([u1, u2, r1, r2])
+            db.flush()
+            db.add(o1)
+            db.commit()
+    
+        def override_get_db():
+            with TestingSessionLocal() as db:
+                yield db
+    
+        app.dependency_overrides[get_db] = override_get_db
+&gt;       monkeypatch.setattr(graph_module, "_chat_session_factory", TestingSessionLocal)
+E       AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'
+
+QA_BlackBox_Testing\test_blackbox_api.py:66: AttributeError</error></testcase><testcase classname="QA_BlackBox_Testing.test_blackbox_api" name="test_cross_role_and_ownership_isolation" time="0.399"><error message="failed on setup with &quot;AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'&quot;">tmp_path = WindowsPath('C:/Users/10880891/AppData/Local/Temp/pytest-of-10880891/pytest-415/test_cross_role_and_ownership_0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000022A7E0A6210&gt;
+
+    @pytest.fixture()
+    def test_env(tmp_path, monkeypatch):
+        """Create an isolated SQLite database and configure test secrets."""
+        monkeypatch.setenv("JWT_SECRET_KEY", "qa_test_secret_key_at_least_32_chars_long")
+        monkeypatch.setenv("ADMIN_USERNAME", "qa_admin")
+        monkeypatch.setenv("ADMIN_PASSWORD", "QaAdminPass123!")
+    
+        db_path = tmp_path / "qa_test_support.db"
+        engine = make_engine(db_path)
+        init_db(engine)
+        TestingSessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+    
+        hasher = PasswordHasher()
+        with TestingSessionLocal() as db:
+            u1 = User(id="usr_1", name="user1", email="user1@example.com",
+                      password_hash=hasher.hash("user1"), role="customer", is_active=True)
+            u2 = User(id="usr_2", name="user2", email="user2@example.com",
+                      password_hash=hasher.hash("user2"), role="customer", is_active=True)
+            r1 = User(id="rev_1", name="reviewer1", email="rev1@example.com",
+                      password_hash=hasher.hash("reviewer1"), role="reviewer", is_active=True)
+            r2 = User(id="rev_2", name="reviewer2", email="rev2@example.com",
+                      password_hash=hasher.hash("reviewer2"), role="reviewer", is_active=True)
+            o1 = Order(
+                order_id="ORD-1001", customer_id="usr_1", order_date="2026-01-01",
+                product_sku="SKU-1", product_name="Wireless Mouse", quantity=1,
+                unit_price=Decimal("29.99"), order_total=Decimal("29.99"),
+                order_status="shipped", dispatched_date="2026-01-02",
+                estimated_delivery_date="2026-01-05", delivered_date=None,
+            )
+            db.add_all([u1, u2, r1, r2])
+            db.flush()
+            db.add(o1)
+            db.commit()
+    
+        def override_get_db():
+            with TestingSessionLocal() as db:
+                yield db
+    
+        app.dependency_overrides[get_db] = override_get_db
+&gt;       monkeypatch.setattr(graph_module, "_chat_session_factory", TestingSessionLocal)
+E       AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'
+
+QA_BlackBox_Testing\test_blackbox_api.py:66: AttributeError</error></testcase><testcase classname="QA_BlackBox_Testing.test_blackbox_api" name="test_chat_boundaries_and_llm_failure_fallback" time="0.408"><error message="failed on setup with &quot;AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'&quot;">tmp_path = WindowsPath('C:/Users/10880891/AppData/Local/Temp/pytest-of-10880891/pytest-415/test_chat_boundaries_and_llm_f0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000022A7E0EDAE0&gt;
+
+    @pytest.fixture()
+    def test_env(tmp_path, monkeypatch):
+        """Create an isolated SQLite database and configure test secrets."""
+        monkeypatch.setenv("JWT_SECRET_KEY", "qa_test_secret_key_at_least_32_chars_long")
+        monkeypatch.setenv("ADMIN_USERNAME", "qa_admin")
+        monkeypatch.setenv("ADMIN_PASSWORD", "QaAdminPass123!")
+    
+        db_path = tmp_path / "qa_test_support.db"
+        engine = make_engine(db_path)
+        init_db(engine)
+        TestingSessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+    
+        hasher = PasswordHasher()
+        with TestingSessionLocal() as db:
+            u1 = User(id="usr_1", name="user1", email="user1@example.com",
+                      password_hash=hasher.hash("user1"), role="customer", is_active=True)
+            u2 = User(id="usr_2", name="user2", email="user2@example.com",
+                      password_hash=hasher.hash("user2"), role="customer", is_active=True)
+            r1 = User(id="rev_1", name="reviewer1", email="rev1@example.com",
+                      password_hash=hasher.hash("reviewer1"), role="reviewer", is_active=True)
+            r2 = User(id="rev_2", name="reviewer2", email="rev2@example.com",
+                      password_hash=hasher.hash("reviewer2"), role="reviewer", is_active=True)
+            o1 = Order(
+                order_id="ORD-1001", customer_id="usr_1", order_date="2026-01-01",
+                product_sku="SKU-1", product_name="Wireless Mouse", quantity=1,
+                unit_price=Decimal("29.99"), order_total=Decimal("29.99"),
+                order_status="shipped", dispatched_date="2026-01-02",
+                estimated_delivery_date="2026-01-05", delivered_date=None,
+            )
+            db.add_all([u1, u2, r1, r2])
+            db.flush()
+            db.add(o1)
+            db.commit()
+    
+        def override_get_db():
+            with TestingSessionLocal() as db:
+                yield db
+    
+        app.dependency_overrides[get_db] = override_get_db
+&gt;       monkeypatch.setattr(graph_module, "_chat_session_factory", TestingSessionLocal)
+E       AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'
+
+QA_BlackBox_Testing\test_blackbox_api.py:66: AttributeError</error></testcase><testcase classname="QA_BlackBox_Testing.test_blackbox_api" name="test_ticket_lifecycle_customer_reviewer_admin" time="0.416"><error message="failed on setup with &quot;AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'&quot;">tmp_path = WindowsPath('C:/Users/10880891/AppData/Local/Temp/pytest-of-10880891/pytest-415/test_ticket_lifecycle_customer0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000022A7E0EE690&gt;
+
+    @pytest.fixture()
+    def test_env(tmp_path, monkeypatch):
+        """Create an isolated SQLite database and configure test secrets."""
+        monkeypatch.setenv("JWT_SECRET_KEY", "qa_test_secret_key_at_least_32_chars_long")
+        monkeypatch.setenv("ADMIN_USERNAME", "qa_admin")
+        monkeypatch.setenv("ADMIN_PASSWORD", "QaAdminPass123!")
+    
+        db_path = tmp_path / "qa_test_support.db"
+        engine = make_engine(db_path)
+        init_db(engine)
+        TestingSessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+    
+        hasher = PasswordHasher()
+        with TestingSessionLocal() as db:
+            u1 = User(id="usr_1", name="user1", email="user1@example.com",
+                      password_hash=hasher.hash("user1"), role="customer", is_active=True)
+            u2 = User(id="usr_2", name="user2", email="user2@example.com",
+                      password_hash=hasher.hash("user2"), role="customer", is_active=True)
+            r1 = User(id="rev_1", name="reviewer1", email="rev1@example.com",
+                      password_hash=hasher.hash("reviewer1"), role="reviewer", is_active=True)
+            r2 = User(id="rev_2", name="reviewer2", email="rev2@example.com",
+                      password_hash=hasher.hash("reviewer2"), role="reviewer", is_active=True)
+            o1 = Order(
+                order_id="ORD-1001", customer_id="usr_1", order_date="2026-01-01",
+                product_sku="SKU-1", product_name="Wireless Mouse", quantity=1,
+                unit_price=Decimal("29.99"), order_total=Decimal("29.99"),
+                order_status="shipped", dispatched_date="2026-01-02",
+                estimated_delivery_date="2026-01-05", delivered_date=None,
+            )
+            db.add_all([u1, u2, r1, r2])
+            db.flush()
+            db.add(o1)
+            db.commit()
+    
+        def override_get_db():
+            with TestingSessionLocal() as db:
+                yield db
+    
+        app.dependency_overrides[get_db] = override_get_db
+&gt;       monkeypatch.setattr(graph_module, "_chat_session_factory", TestingSessionLocal)
+E       AttributeError: &lt;module 'shero_backend.agents.graph' from 'C:\\Users\\10880891\\Gladiator_01\\Shero-Support-Bot\\App-Backend\\src\\shero_backend\\agents\\graph.py'&gt; has no attribute '_chat_session_factory'
+
+QA_BlackBox_Testing\test_blackbox_api.py:66: AttributeError</error></testcase></testsuite></testsuites>
