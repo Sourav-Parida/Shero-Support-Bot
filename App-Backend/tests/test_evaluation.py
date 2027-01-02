@@ -32,7 +32,8 @@ def test_expanded_embedding_failure_reports_safe_provider_status(tmp_path, monke
     from google.genai.errors import ClientError
     from shero_backend.rag.ingestion import faq_pipeline
     from shero_backend.rag_eval import runner
-    from shero_backend.services import evaluation_service
+    from fastapi import HTTPException
+    from shero_backend.api.routes import evaluations
 
     def fail(*args, **kwargs):
         raise ClientError(429, {"error": {"message": "private provider response"}})
@@ -42,8 +43,11 @@ def test_expanded_embedding_failure_reports_safe_provider_status(tmp_path, monke
         runner.build_expanded_index(tmp_path)
     assert "private" not in str(failure.value)
     result = SimpleNamespace(returncode=runner.PREREQUISITE_EXIT, stderr=f"{failure.value}\n")
-    with pytest.raises(ValueError, match=r"Gemini embedding index \(HTTP 429\)"):
-        evaluation_service.run_evaluation("expanded", tmp_path, run=lambda *args, **kwargs: result)
+    monkeypatch.setattr(evaluations.subprocess, "run", lambda *args, **kwargs: result)
+    request = evaluations.EvaluationRequest(kind="expanded")
+    with pytest.raises(HTTPException, match=r"Gemini embedding index \(HTTP 429\)") as error:
+        evaluations.run_evaluation(request, auth=object())
+    assert error.value.status_code == 500
 
 
 def test_groq_judge_uses_configured_model_and_parses_scores(monkeypatch):
