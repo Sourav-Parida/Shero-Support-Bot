@@ -88,14 +88,17 @@ def _request(
 ) -> dict[str, Any]:
     try:
         client = _get_client(base_url, timeout)
-        response = client.request(
-            method,
-            path,
-            headers=headers,
-            json=json_payload,
-            content=content,
-            params=params,
-        )
+        options = {"json": json_payload, "content": content, "params": params}
+        response = client.request(method, path, headers=headers, **options)
+        authorization = (headers or {}).get("Authorization", "")
+        if response.status_code == 401 and authorization.startswith("Bearer "):
+            from shero_frontend.auth_session import refresh_after_unauthorized
+
+            token = refresh_after_unauthorized(authorization.removeprefix("Bearer "))
+            if token:
+                response = client.request(method, path, headers={**headers, **_build_bearer_headers(token)}, **options)
+            if response.status_code == 401:
+                return {**_parse_response(response), "message": "The session could not authorize this request."}
         return _parse_response(response)
     except httpx.HTTPError as exc:
         message = str(exc)
@@ -299,6 +302,7 @@ def stream_chat_message(
                 body = response.read().decode("utf-8", errors="replace")
                 yield {
                     "event": "failed",
+                    "status_code": response.status_code,
                     "error_code": f"HTTP_{response.status_code}",
                     "error": body or "Request failed",
                     "correlation_id": correlation_id,

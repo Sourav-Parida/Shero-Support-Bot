@@ -1,6 +1,9 @@
 import httpx
 import json
+import threading
 from base64 import urlsafe_b64encode
+from concurrent.futures import Future
+from inspect import unwrap
 from types import SimpleNamespace
 
 import pytest
@@ -103,6 +106,78 @@ def test_expired_access_uses_and_rotates_saved_refresh_token(monkeypatch, portal
     assert state["refresh_token"] == "rotated"
     assert cookies == [{"refresh_token": "rotated", "portal": portal}]
     assert calls == [path, "/auth/me"]
+
+
+@pytest.mark.parametrize("refresh_status", [200, 401])
+def test_protected_401_refreshes_before_showing_credentials_error(monkeypatch, refresh_status):
+    """Retry once with rotated credentials, or return to sign-in if refresh is rejected."""
+    state = {"portal": "customer", "access_token": "expired", "refresh_token": "saved"}
+    calls = []
+
+    class Rerun(Exception):
+        pass
+
+    def rerun():
+        raise Rerun
+
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path == "/auth/refresh":
+            assert json.loads(request.content) == {"refresh_token": "saved"}
+            payload = {"access_token": "new", "refresh_token": "rotated"}
+            return httpx.Response(refresh_status, json=payload)
+        if request.headers["Authorization"] == "Bearer expired":
+            return httpx.Response(401, json={"detail": "Invalid or expired credentials"})
+        assert request.headers["Authorization"] == "Bearer new"
+        return httpx.Response(200, json={"id": "one"})
+
+    monkeypatch.setattr(httpx, "Client", _mock_client(handler))
+    monkeypatch.setattr(auth_session, "st", SimpleNamespace(session_state=state, rerun=rerun))
+    monkeypatch.setattr(auth_session, "get_script_run_ctx", lambda **kwargs: object())
+    monkeypatch.setattr(auth_session, "save_refresh_cookie", lambda **kwargs: None)
+    if refresh_status == 401:
+        with pytest.raises(Rerun):
+            get_current_user("expired", base_url="http://testserver")
+        assert calls == ["/auth/me", "/auth/refresh"]
+        assert "Invalid or expired credentials" in state["_session_sign_in_error"]
+        assert not state["refresh_token"]
+    else:
+        assert get_current_user("expired", base_url="http://testserver")["ok"]
+        assert calls == ["/auth/me", "/auth/refresh", "/auth/me"]
+        assert "_session_sign_in_error" not in state
+        assert state["refresh_token"] == "rotated"
+
+
+def test_streaming_chat_retries_only_after_initial_http_401(monkeypatch):
+    from shero_frontend.views import chat_view
+
+    def handler(request):
+        assert request.url.path == "/chat"
+        if request.headers["Authorization"] == "Bearer old":
+            return httpx.Response(401, json={"detail": "Invalid or expired credentials"})
+        assert request.headers["Authorization"] == "Bearer new"
+        assert json.loads(request.content)["order_id"] == "ORD-0001"
+        return httpx.Response(200, text='{"event":"completed","conversation_id":"con-1","answer":"done"}\n')
+
+    def submit(function, **kwargs):
+        future = Future()
+        future.set_result(function(**kwargs))
+        return future
+
+    monkeypatch.setattr(httpx, "Client", _mock_client(handler))
+    monkeypatch.setattr(chat_view, "refresh_after_unauthorized", lambda token: {"old": "new"}[token])
+    monkeypatch.setattr(chat_view, "get_chat_executor", lambda: SimpleNamespace(submit=submit))
+    monkeypatch.setattr(chat_view, "record_correlation_id", lambda reply: None)
+    args = {"access_token": "old", "message": "Track this order", "conversation_id": "con-1",
+            "steps": [], "steps_lock": threading.Lock(), "order_id": "ORD-0001"}
+    job = {"request": args, "conversation_id": "con-1", "future": submit(chat_view._run_streaming_chat_job, **args)}
+    state = {"pending_chat_job": job}
+    monkeypatch.setattr(chat_view, "st", SimpleNamespace(session_state=state, rerun=lambda **kwargs: None))
+
+    unwrap(chat_view._poll_pending_chat)()
+    assert state["pending_chat_job"]["retried"] is True
+    assert state["pending_chat_job"]["future"].result()["answer"] == "done"
+    assert "pending_chat_error" not in state
 
 
 def test_get_current_user_and_logout(monkeypatch):
