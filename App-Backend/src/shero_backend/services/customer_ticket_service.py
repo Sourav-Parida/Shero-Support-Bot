@@ -1,11 +1,12 @@
-"""Shared ticket creation and automatic reviewer assignment."""
+"""Ticket creation and customer ticket reads."""
+
+from typing import get_args
 
 from sqlalchemy.orm import Session
-from typing import get_args
 
 from shero_backend.config.ids import new_ticket_id
 from shero_backend.models.ticket import TicketCategory
-from shero_backend.repositories import conversations, database as database_repository, tickets, users
+from shero_backend.repositories import conversations, database, tickets, users
 from shero_backend.fallbacks.chat import conversation_history
 from shero_backend.services.conversation_service import _validate_customer
 from shero_backend.services.conversation_summary import summarize_conversation
@@ -45,8 +46,8 @@ def ticket_category(summary: str) -> TicketCategory:
 
 
 def create_ticket(db: Session, *, customer_id: str, conversation_id: str,
-                  order_id: str | None = None, ticket_id: str | None = None,
-                  draft: dict | None = None):
+                    order_id: str | None = None, ticket_id: str | None = None,
+                    draft: dict | None = None):
     """Create or retrieve a ticket in the caller's transaction; never commit it."""
     ticket_id = ticket_id or new_ticket_id()
     order_id = order_id.strip().upper() if order_id else None
@@ -81,7 +82,7 @@ def create_ticket(db: Session, *, customer_id: str, conversation_id: str,
     if not 6 <= len(description.split()) <= 8:
         raise ValueError("Description must be 6 to 8 words")
     reviewer = users.least_busy_reviewer(db, OPEN_STATUSES)
-    
+
     status = "assigned" if reviewer else "queued"
     record = tickets.create_ticket(
         db, id=ticket_id, customer_id=customer_id, conversation_id=conversation_id,
@@ -89,16 +90,16 @@ def create_ticket(db: Session, *, customer_id: str, conversation_id: str,
         category=category, description=description,
         assigned_reviewer_id=reviewer.id if reviewer else None,
     )
-    
+
     tickets.record_audit(db, record.id, customer_id, "created", {"status": status})
-    
+
     if reviewer:
         tickets.record_audit(db, record.id, customer_id, "assigned",
-                             {"reviewer_id": reviewer.id, "method": "automatic"})
+                                {"reviewer_id": reviewer.id, "method": "automatic"})
     else:
         tickets.record_audit(db, record.id, customer_id, "assignment_unavailable",
-                             {"reason": "no_active_reviewer"})
-    database_repository.flush(db)
+                                {"reason": "no_active_reviewer"})
+    database.flush(db)
     return record
 
 
@@ -116,8 +117,21 @@ def submit_ticket(db: Session, *, customer_id: str, conversation_id: str,
                      "contact_channel": "chat", "full_history": True}
         ticket = create_ticket(db, customer_id=customer_id, conversation_id=conversation_id,
                                order_id=order_id, draft=draft)
-        database_repository.commit(db)
+        database.commit(db)
         return ticket
     except Exception:
-        database_repository.rollback(db)
+        database.rollback(db)
         raise
+
+
+def get_customer_ticket(db: Session, ticket_id: str, customer_id: str):
+    """Find a ticket belonging to one customer."""
+    ticket = tickets.get_customer_ticket(db, ticket_id, customer_id)
+    if ticket is None:
+        raise LookupError("Ticket not found")
+    return ticket
+
+
+def list_customer_tickets(db: Session, customer_id: str):
+    """List one customer's tickets."""
+    return tickets.list_customer_tickets(db, customer_id)

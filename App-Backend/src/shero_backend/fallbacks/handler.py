@@ -13,7 +13,7 @@ from shero_backend.services.order_service import (
     get_customer_order,
     list_customer_orders,
 )
-from shero_backend.services.ticket_service import create_ticket, ticket_category
+from shero_backend.services.customer_ticket_service import create_ticket, ticket_category
 from shero_backend.tools.create_ticket import prepare_ticket
 
 CHANNEL = re.compile(r"\b(chat|email|phone)\b", re.IGNORECASE)

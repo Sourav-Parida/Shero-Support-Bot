@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from shero_backend.api.main import app
 from shero_backend.api.routes.admin import admin_login, current_admin
 from shero_backend.api.routes.admin_tickets import (
-    AssignRequest, UpdateTicketRequest, admin_conversation_messages, admin_reviewers,
-    admin_ticket, admin_tickets, assign_ticket, ticket_audit, update_ticket,
+    AssignRequest, admin_conversation_messages, admin_reviewers,
+    admin_ticket, admin_tickets, assign_ticket, ticket_audit,
 )
 from shero_backend.api.routes.auth import (
     LoginRequest, RegisterRequest, current_reviewer, current_user, hasher,
@@ -73,18 +73,11 @@ def test_admin_ticket_management_and_audit(tmp_path, monkeypatch):
             assigned = assign_ticket(ticket_id, AssignRequest(reviewer_id=reviewer.id), admin, db)
             assert assigned["assigned_reviewer_id"] == reviewer.id
             assert [item["id"] for item in admin_tickets(admin, db, reviewer_id=reviewer.id)] == [ticket_id]
-            with pytest.raises(HTTPException) as denied:
-                update_ticket(ticket_id, UpdateTicketRequest(published_reply="Too early"), admin, db)
-            assert denied.value.status_code == 409
-
             publish_reply(ticket_id, ReviewRequest(decision="replacement", reply="Replacement approved"), reviewer_auth, db)
-            changed = update_ticket(ticket_id, UpdateTicketRequest(status="resolved",
-                                published_reply="Replacement has shipped"), admin, db)
-            assert changed["status"] == "resolved"
-            assert customer_ticket(ticket_id, alice, db)["reply"] == "Replacement has shipped"
+            assert customer_ticket(ticket_id, alice, db)["reply"] == "Replacement approved"
             actions = [entry["action"] for entry in ticket_audit(ticket_id, admin, db)]
             assert set(actions[:2]) == {"created", "assigned"}
-            assert actions[2:] == ["published", "updated"]
+            assert actions[2:] == ["published"]
             with pytest.raises(HTTPException) as missing:
                 ticket_audit("missing", admin, db)
             assert missing.value.status_code == 404

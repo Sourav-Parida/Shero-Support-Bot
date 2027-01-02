@@ -14,7 +14,7 @@ from shero_backend.rag.retrieval import keyword_retriever
 from shero_backend.repositories import conversations
 from shero_backend.repositories.database import init_db, make_engine
 from shero_backend.config.genai import ModelUnavailable
-from shero_backend.services.ticket_service import submit_ticket
+from shero_backend.services.customer_ticket_service import submit_ticket
 from shero_backend.services.chat_service import handle_message
 from sqlalchemy.orm import Session
 

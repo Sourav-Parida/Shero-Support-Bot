@@ -7,7 +7,7 @@ Section Description:
     - agents/nodes.py (ticket_answer) & agents/graph.py (input_route)
     - agents/llm.py (extract_text, format_with_llm)
     - rag/retrieval/hybrid_retriever.py (hybrid_search)
-    - services/ticket_service.py (create_ticket least-busy & queued assignment)
+    - services/customer_ticket_service.py (create_ticket least-busy & queued assignment)
 """
 
 from decimal import Decimal
@@ -25,7 +25,7 @@ from shero_backend.models.ticket import Ticket
 from shero_backend.models.user import User
 from shero_backend.rag.retrieval import hybrid_retriever
 from shero_backend.repositories.database import init_db, make_engine
-from shero_backend.services.ticket_service import create_ticket
+from shero_backend.services.customer_ticket_service import create_ticket
 from shero_backend.tools.create_ticket import prepare_ticket
 from shero_backend.tools.order_lookup import list_orders, lookup_order
 
@@ -167,10 +167,10 @@ def test_unit_hybrid_search_fallback_chain(monkeypatch):
 
 
 def test_unit_ticket_service_queued_when_no_reviewer(tmp_path):
-    """Unit: ticket_service.create_ticket queues ticket when no active reviewer exists.
+    """Unit: customer_ticket_service.create_ticket queues ticket when no active reviewer exists.
 
     What we are testing:
-        services/ticket_service.py create_ticket() fallback to status="queued".
+        services/customer_ticket_service.py create_ticket() fallback to status="queued".
     Input:
         Customer + Conversation in DB with zero active reviewers.
     Expected Result:

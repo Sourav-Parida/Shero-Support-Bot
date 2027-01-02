@@ -7,8 +7,7 @@ from sqlalchemy.orm import Session
 
 from shero_backend.api.routes.auth import AuthContext, current_reviewer, current_user, get_db
 from shero_backend.models.ticket import Ticket
-from shero_backend.services.ticket_service import submit_ticket as create_ticket_service
-from shero_backend.services import ticket_workflow
+from shero_backend.services import customer_ticket_service, reviewer_ticket_service
 from shero_backend.schemas.tickets import CreateTicketRequest, Decision, ReviewRequest
 
 customer_router = APIRouter(prefix="/tickets", tags=["tickets"])
@@ -36,7 +35,7 @@ def _reviewer_ticket(ticket: Ticket) -> dict:
 def _ticket_for_reviewer(db: Session, ticket_id: str) -> Ticket:
     """Find a ticket or return a 404 response."""
     try:
-        return ticket_workflow.get_ticket(db, ticket_id)
+        return reviewer_ticket_service.get_ticket(db, ticket_id)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
 
@@ -46,7 +45,7 @@ def create_ticket(request: CreateTicketRequest, auth: Annotated[AuthContext, Dep
                   db: Annotated[Session, Depends(get_db)]) -> dict:
     """Create a ticket from the caller's conversation and optional order."""
     try:
-        ticket = create_ticket_service(
+        ticket = customer_ticket_service.submit_ticket(
             db, customer_id=auth.user.id, conversation_id=request.conversation_id,
             order_id=request.order_id, category=request.category, description=request.description,
         )
@@ -63,7 +62,7 @@ def create_ticket(request: CreateTicketRequest, auth: Annotated[AuthContext, Dep
 def list_customer_tickets(auth: Annotated[AuthContext, Depends(current_user)],
                           db: Annotated[Session, Depends(get_db)]) -> list[dict]:
     """List tickets owned by the signed-in user."""
-    return [_customer_ticket(ticket) for ticket in ticket_workflow.list_customer_tickets(db, auth.user.id)]
+    return [_customer_ticket(ticket) for ticket in customer_ticket_service.list_customer_tickets(db, auth.user.id)]
 
 
 @customer_router.get("/{ticket_id}")
@@ -71,7 +70,7 @@ def customer_ticket(ticket_id: str, auth: Annotated[AuthContext, Depends(current
                     db: Annotated[Session, Depends(get_db)]) -> dict:
     """Return one owned ticket with only its published reply."""
     try:
-        ticket = ticket_workflow.get_customer_ticket(db, ticket_id, auth.user.id)
+        ticket = customer_ticket_service.get_customer_ticket(db, ticket_id, auth.user.id)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     return _customer_ticket(ticket)
@@ -83,7 +82,7 @@ def list_reviewer_tickets(auth: Annotated[AuthContext, Depends(current_reviewer)
                           status: str | None = None,
                           assignment: Literal["all", "mine", "unassigned"] = "all") -> list[dict]:
     """Filter the review queue by status and assignment."""
-    return [_reviewer_ticket(ticket) for ticket in ticket_workflow.list_review_queue(
+    return [_reviewer_ticket(ticket) for ticket in reviewer_ticket_service.list_review_queue(
         db, status, assignment, auth.user.id)]
 
 
@@ -92,7 +91,7 @@ def reviewer_ticket(ticket_id: str, auth: Annotated[AuthContext, Depends(current
                     db: Annotated[Session, Depends(get_db)]) -> dict:
     """Inspect a ticket and the conversation that produced it."""
     try:
-        ticket, messages = ticket_workflow.reviewer_messages(db, ticket_id)
+        ticket, messages = reviewer_ticket_service.reviewer_messages(db, ticket_id)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     return {**_reviewer_ticket(ticket), "messages": [
@@ -105,7 +104,7 @@ def publish_reply(ticket_id: str, request: ReviewRequest, auth: Annotated[AuthCo
                   db: Annotated[Session, Depends(get_db)]) -> dict:
     """Atomically submit and publish a final decision and reply."""
     try:
-        ticket = ticket_workflow.publish_review(db, ticket_id, auth.user.id, request.decision, request.reply)
+        ticket = reviewer_ticket_service.publish_review(db, ticket_id, auth.user.id, request.decision, request.reply)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except PermissionError as exc:

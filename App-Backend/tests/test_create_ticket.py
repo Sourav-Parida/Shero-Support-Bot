@@ -14,7 +14,7 @@ from shero_backend.models.ticket import Ticket, TicketAudit
 from shero_backend.models.user import User
 from shero_backend.repositories.database import make_engine
 from shero_backend.tools.create_ticket import create_ticket
-from shero_backend.services.ticket_service import create_ticket as create_ticket_service
+from shero_backend.services.customer_ticket_service import create_ticket as create_ticket_service
 
 
 @pytest.fixture

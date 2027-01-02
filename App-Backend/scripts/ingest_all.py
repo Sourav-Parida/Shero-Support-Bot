@@ -24,7 +24,7 @@ from shero_backend.models.user import User, UserSession
 from shero_backend.repositories.database import init_db, make_engine
 from shero_backend.rag.ingestion.faq_pipeline import ingest_faq
 from shero_backend.services.conversation_summary import summarize_conversation
-from shero_backend.services.ticket_service import normalize_summary, ticket_category, ticket_description
+from shero_backend.services.customer_ticket_service import normalize_summary, ticket_category, ticket_description
 
 
 def import_table(model, path, db_path, id_field="id", prepare=None, dates=(), session=None):
