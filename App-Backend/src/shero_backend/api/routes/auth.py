@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from shero_backend.models.user import User, UserSession
 from shero_backend.api.dependencies import get_db
 from shero_backend.schemas.auth import LoginRequest, RefreshRequest, RegisterRequest
-from shero_backend.services import auth_service
+from shero_backend.auth import auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 bearer = HTTPBearer(auto_error=False)

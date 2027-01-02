@@ -6,8 +6,8 @@ from datetime import datetime, timezone
 from argon2.exceptions import VerificationError
 from sqlalchemy.orm import Session
 
+from shero_backend.auth import auth_service
 from shero_backend.repositories import database, users
-from shero_backend.services import auth_service
 
 ADMIN_EMAIL = "admin@local.invalid"
 
@@ -22,7 +22,7 @@ def login(db: Session, name: str, password: str, configured_name: str, configure
         if users.get_user_by_name(db, configured_name):
             raise RuntimeError("Admin username conflicts with an existing account")
         admin = users.create_user(db, configured_name, ADMIN_EMAIL,
-                                  auth_service.hasher.hash(configured_password), role="admin")
+                                auth_service.hasher.hash(configured_password), role="admin")
     elif admin.role != "admin":
         raise RuntimeError("Admin account conflicts with an existing account")
     else:

@@ -12,8 +12,8 @@ from shero_backend.api.routes.auth import (
     AuthContext, LoginRequest, RefreshRequest, _current_account,
     _logout, _refresh, bearer, get_db, unauthorized,
 )
-from shero_backend.services import admin_service
-from shero_backend.services.monitor_service import report as monitor_report
+from shero_backend.auth import admin_service
+from shero_backend.analytics.monitor_service import report as monitor_report
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 ADMIN_EMAIL = admin_service.ADMIN_EMAIL

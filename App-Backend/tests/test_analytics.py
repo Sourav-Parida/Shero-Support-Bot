@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from shero_backend.analytics.service import dashboard_analytics
+from shero_backend.analytics.monitor_service import dashboard_analytics
 from shero_backend.api.routes.admin import current_admin, router
 from shero_backend.api.routes.auth import get_db
 from shero_backend.models.conversation import Conversation, Message
