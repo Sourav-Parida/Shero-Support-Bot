@@ -12,7 +12,7 @@ from shero_backend.services.conversation_summary import summarize_conversation
 from shero_backend.services.order_service import get_customer_order
 from shero_backend.services.safety import redact
 
-OPEN_STATUSES = ("queued", "assigned", "reassigned", "in_review", "pending_customer", "pending_action")
+OPEN_STATUSES = ("queued", "assigned", "reassigned", "pending_customer", "pending_action")
 
 
 def normalize_summary(summary: str) -> str:

@@ -163,7 +163,7 @@ def test_admin_assigns_queued_ticket_and_filters_assigned(tmp_path, monkeypatch)
                 assert audit[-1]["changes"]["status_from"] == "queued"
                 assert audit[-1]["changes"]["status_to"] == "assigned"
                 # Changing the reviewer marks the ticket reassigned.
-                db.get(Ticket, "queued-ticket").status = "in_review"
+                db.get(Ticket, "queued-ticket").status = "assigned"
                 second = User(name="other", email="other@example.com", role="reviewer", password_hash="x")
                 db.add(second)
                 db.commit()
@@ -171,7 +171,7 @@ def test_admin_assigns_queued_ticket_and_filters_assigned(tmp_path, monkeypatch)
                 assert response.json()["status"] == "reassigned"
                 assert [item["id"] for item in client.get("/admin/tickets", params={"status": "reassigned"}, headers=headers).json()] == ["queued-ticket"]
                 audit = client.get("/admin/tickets/queued-ticket/audit", headers=headers).json()
-                assert audit[-1]["changes"]["status_from"] == "in_review"
+                assert audit[-1]["changes"]["status_from"] == "assigned"
                 assert audit[-1]["changes"]["status_to"] == "reassigned"
                 before = len(audit)
                 same = client.patch("/admin/tickets/queued-ticket/assign", json={"reviewer_id": second.id}, headers=headers)

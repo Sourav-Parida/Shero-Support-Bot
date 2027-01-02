@@ -39,7 +39,7 @@ def test_analytics_count_cohort_and_current_ticket_status(tmp_path):
             assert data["ticket_resolution"] == {"resolved": 1, "eligible": 3, "rate": 1 / 3}
             assert data["escalation_count"] == 3
             assert data["unresolved_requests"] == {"total": 1, "by_status": {"assigned": 1}}
-            db.get(Ticket, "t0").status = "in_review"
+            db.get(Ticket, "t0").status = "assigned"
             db.flush()
             changed = dashboard_analytics(db, date(2026, 1, 1), date(2026, 1, 2))
             assert changed["unresolved_requests"]["total"] == 2

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from . import queries
 
-OPEN_STATUSES = ("queued", "assigned", "reassigned", "in_review", "pending_customer", "pending_action")
+OPEN_STATUSES = ("queued", "assigned", "reassigned", "pending_customer", "pending_action")
 ELIGIBLE_STATUSES = (*OPEN_STATUSES, "resolved", "rejected")
 
 

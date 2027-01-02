@@ -196,13 +196,12 @@ Both the customer API and chatbot tool delegate to `ticket_service.create_ticket
 | `queued` | Created without an available reviewer |
 | `assigned` | Created with a reviewer, or an admin assigns a queued ticket |
 | `reassigned` | Admin changes an existing reviewer (also clears `resolved_at`) |
-| `in_review` | Legacy or admin-set status |
 | `pending_customer` | Reviewer publishes `more_information_needed` |
 | `pending_action` | Reviewer publishes `refund`, `return`, or `replacement` |
 | `rejected` | Reviewer publishes `out_of_policy`, or admin sets it |
 | `resolved` | Admin sets it after resolution |
 
-`queued`, `assigned`, `reassigned`, `in_review`, `pending_customer`, and `pending_action` count as open workloads. Reassignment changes previously resolved or published tickets to `reassigned`, but a published reply still prevents another reviewer submission.
+`queued`, `assigned`, `reassigned`, `pending_customer`, and `pending_action` count as open workloads. Reassignment changes previously resolved or published tickets to `reassigned`, but a published reply still prevents another reviewer submission.
 
 ---
 
