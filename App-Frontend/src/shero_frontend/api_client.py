@@ -327,35 +327,6 @@ def stream_chat_message(
         }
 
 
-def send_chat_message(
-    access_token: str,
-    message: str,
-    conversation_id: str | None = None,
-    base_url: str = API_BASE_URL,
-    timeout: float = 60.0,
-) -> dict[str, Any]:
-    if conversation_id:
-        safe_id = quote(conversation_id, safe="")
-        return _request(
-            "POST",
-            f"/conversations/{safe_id}/messages",
-            base_url=base_url,
-            timeout=timeout,
-            headers=_build_bearer_headers(access_token),
-            json_payload={"message": message},
-            connection_error_message=f"Cannot reach backend at {base_url}",
-        )
-    return _request(
-        "POST",
-        "/chat",
-        base_url=base_url,
-        timeout=timeout,
-        headers=_build_bearer_headers(access_token),
-        json_payload={"message": message},
-        connection_error_message=f"Cannot reach backend at {base_url}",
-    )
-
-
 def create_ticket(
     access_token: str,
     conversation_id: str,
@@ -508,34 +479,6 @@ def admin_assign_ticket(
     )
 
 
-def admin_update_ticket(
-    access_token: str,
-    ticket_id: str,
-    status: str | None = None,
-    decision: str | None = None,
-    published_reply: str | None = None,
-    base_url: str = API_BASE_URL,
-    timeout: float = 15.0,
-) -> dict[str, Any]:
-    safe_id = quote(ticket_id, safe="")
-    payload: dict[str, Any] = {}
-    if status is not None:
-        payload["status"] = status
-    if decision is not None:
-        payload["decision"] = decision
-    if published_reply is not None:
-        payload["published_reply"] = published_reply
-    return _request(
-        "PATCH",
-        f"/admin/tickets/{safe_id}",
-        base_url=base_url,
-        timeout=timeout,
-        headers=_build_bearer_headers(access_token),
-        json_payload=payload,
-        connection_error_message=f"Cannot reach backend at {base_url}",
-    )
-
-
 def admin_get_ticket_audit(
     access_token: str,
     ticket_id: str,
@@ -674,9 +617,4 @@ def admin_run_evaluation(access_token: str, kind: str, base_url: str = API_BASE_
 
 def admin_evaluation_reports(access_token: str, base_url: str = API_BASE_URL, timeout: float = 15.0) -> dict[str, Any]:
     return _request("GET", "/admin/evaluations/reports", base_url=base_url, timeout=timeout,
-                    headers=_build_bearer_headers(access_token))
-
-
-def admin_latest_evaluation_report(access_token: str, base_url: str = API_BASE_URL, timeout: float = 15.0) -> dict[str, Any]:
-    return _request("GET", "/admin/evaluations/reports/latest", base_url=base_url, timeout=timeout,
                     headers=_build_bearer_headers(access_token))

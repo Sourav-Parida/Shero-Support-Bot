@@ -8,8 +8,8 @@ never from a model-supplied argument.
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
+from shero_backend.config.intent_labels import Intent
 from shero_backend.models.ticket import TicketCategory
-from shero_backend.services.intents import Intent
 from shero_backend.tools.create_ticket import prepare_ticket
 from shero_backend.tools.order_lookup import list_orders as list_customer_orders
 from shero_backend.tools.order_lookup import lookup_order as lookup_customer_order

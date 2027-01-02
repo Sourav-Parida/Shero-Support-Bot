@@ -27,18 +27,15 @@ def test_report_routes_and_admin_authorization(tmp_path, monkeypatch):
     app.include_router(evaluations.router)
     client = TestClient(app)
     assert client.get("/admin/evaluations/reports").status_code in (401, 403)
-    assert client.get("/admin/evaluations/reports/latest").status_code in (401, 403)
     assert client.post("/admin/evaluations/run", json={}).status_code in (401, 403)
     app.dependency_overrides[current_admin] = lambda: object()
     assert client.get("/admin/evaluations/reports").json() == []
-    assert client.get("/admin/evaluations/reports/latest").status_code == 404
     old = "dashboard_report_20260101_000000_000000.json"
     new = "dashboard_report_20260102_000000_000000.json"
     (tmp_path / old).write_text('{"sample_count": 1}', encoding="utf-8")
     (tmp_path / new).write_text('{"sample_count": 2}', encoding="utf-8")
     (tmp_path / "dashboard_report_invalid.json").write_text('broken', encoding="utf-8")
     assert [r["filename"] for r in client.get("/admin/evaluations/reports").json()] == [new, old]
-    assert client.get("/admin/evaluations/reports/latest").json()["filename"] == new
     monkeypatch.setattr(evaluations.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout=new + "\n"))
     assert client.post("/admin/evaluations/run", json={"kind": "offline"}).json()["filename"] == new
     assert client.post("/admin/evaluations/run", json={"kind": "invalid"}).status_code == 422

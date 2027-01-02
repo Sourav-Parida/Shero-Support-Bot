@@ -18,21 +18,17 @@ from shero_backend.api.routes.auth import (
 )
 from shero_backend.api.routes.chat import (
     ChatRequest,
-    MessageRequest,
     chat,
     conversation_messages,
     conversations,
-    get_conversation_intent,
-    conversation_summary,
-    send_conversation_message,
 )
 from shero_backend.repositories.database import init_db, make_engine
 from shero_backend.services import chat_service
 from sqlalchemy.orm import Session
 
 
-def test_authenticated_offline_stream_and_summary(tmp_path, monkeypatch):
-    """Exercise the merged routes through HTTP, including stored offline intent and summary download."""
+def test_authenticated_offline_stream_and_history(tmp_path, monkeypatch):
+    """Exercise the merged routes through HTTP, including stored offline intent."""
     from shero_backend.agents import llm
     from shero_backend.api.routes import auth as auth_routes, chat as chat_routes
     from shero_backend.config.genai import ModelUnavailable
@@ -70,10 +66,9 @@ def test_authenticated_offline_stream_and_summary(tmp_path, monkeypatch):
             events = [json.loads(line) for line in response.iter_lines()]
             assert events[-1]["event"] == "completed" and events[-1]["mode"] == "offline"
             path = f"/conversations/{events[-1]['conversation_id']}"
-            assert client.get(f"{path}/intent", headers=headers).json()["intent"] == "greetings"
-            download = client.get(f"{path}/summary", params={"download": True}, headers=headers)
-            assert download.status_code == 200 and "Customer: Hello" in download.text
-            assert "attachment" in download.headers["content-disposition"]
+            history = client.get(f"{path}/messages", headers=headers)
+            assert history.status_code == 200
+            assert history.json()[0]["intent"] == "greetings"
     finally:
         engine.dispose()
 
@@ -133,25 +128,19 @@ def test_chat_history_and_ownership(tmp_path, monkeypatch):
             assert abs((utc_now - created_at).total_seconds()) < 30
             assert conversations(bob, db) == []
 
-            second = send_conversation_message(conversation_id, MessageRequest(message="And returns?", stream=False), alice, db)
+            second = chat(ChatRequest(message="And returns?", conversation_id=conversation_id, stream=False), alice, db)
             assert second["conversation_id"] == conversation_id
             history = conversation_messages(conversation_id, alice, db)
             assert [item["sender"] for item in history] == ["customer", "assistant", "customer", "assistant"]
             assert history[1]["sources"] == expected_sources
             assert history[3]["sources"] == expected_sources
             assert [item["intent"] for item in history] == ["order_status", None, "faq", None]
-            assert get_conversation_intent(conversation_id, alice, db)["intent"] == "faq"
-            assert "Where is my order ORD-123?" in conversation_summary(conversation_id, alice, db)["summary"]
-            assert "attachment" in conversation_summary(conversation_id, alice, db, download=True).headers["content-disposition"]
 
             with pytest.raises(HTTPException) as denied:
                 conversation_messages(conversation_id, bob, db)
             assert denied.value.status_code == 404
             with pytest.raises(HTTPException) as denied:
-                get_conversation_intent(conversation_id, bob, db)
-            assert denied.value.status_code == 404
-            with pytest.raises(HTTPException) as denied:
-                send_conversation_message(conversation_id, MessageRequest(message="Hi", stream=False), bob, db)
+                chat(ChatRequest(message="Hi", conversation_id=conversation_id, stream=False), bob, db)
             assert denied.value.status_code == 404
     finally:
         engine.dispose()
@@ -179,7 +168,7 @@ def test_secrets_are_redacted_before_graph_and_database(tmp_path, monkeypatch):
             assert "123456" not in seen[0]
             assert all("123456" not in item["content"] for item in history)
             assert "don't share" in response["answer"]
-            response = send_conversation_message(response["conversation_id"], MessageRequest(message="I will sue you", stream=False), auth, db)
+            response = chat(ChatRequest(message="I will sue you", conversation_id=response["conversation_id"], stream=False), auth, db)
             assert "human support" in response["answer"].lower()
             assert len(seen) == 1
     finally:
@@ -211,7 +200,7 @@ def test_ticket_context_survives_graph_restart(tmp_path, monkeypatch):
             monkeypatch.setattr(chat_service, "_get_chat_graph", lambda: FirstGraph())
             first = chat(ChatRequest(message="My item is damaged", stream=False), auth, db)
             monkeypatch.setattr(chat_service, "_get_chat_graph", lambda: RestartedGraph())
-            second = send_conversation_message(first["conversation_id"], MessageRequest(message="yes", stream=False), auth, db)
+            second = chat(ChatRequest(message="yes", conversation_id=first["conversation_id"], stream=False), auth, db)
             assert second["answer"] == "Submitted"
     finally:
         engine.dispose()

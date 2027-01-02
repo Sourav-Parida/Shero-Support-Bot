@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from shero_backend.agents.graph import build_chat_graph, build_review_graph, thread_config
 from shero_backend.config.genai import ModelUnavailable
+from shero_backend.config.intent_labels import INTENTS
 from shero_backend.repositories import conversations
 from shero_backend.repositories import database as database_repository
 from shero_backend.services.conversation_service import (
@@ -16,8 +17,12 @@ from shero_backend.services.conversation_service import (
     get_messages,
     start_conversation,
 )
-from shero_backend.services.intents import valid_intent
 from shero_backend.services.safety import needs_handoff, redact
+
+
+def _valid_intent(value: object) -> str:
+    """Return a known intent label or fall back to unknown."""
+    return value if isinstance(value, str) and value in INTENTS else "unknown"
 
 
 @lru_cache(maxsize=1)
@@ -141,7 +146,7 @@ def _handle_message_stream(db: Session, customer_id: str, message: str, conversa
     conversation.graph_state = json.dumps(saved_state)
     if not any(item.sender == "customer" for item in history) and (not conversation.title or conversation.title == "New conversation"):
         conversation.title = create_title(message)
-    intent = valid_intent(result.get("intent"))
+    intent = _valid_intent(result.get("intent"))
     conversations.add_message(db, conversation.id, "customer", message, intent=intent)
     conversations.add_message(db, conversation.id, "assistant", answer,
                               source_type="faq" if sources else None,

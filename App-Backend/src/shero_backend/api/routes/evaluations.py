@@ -10,9 +10,6 @@ from shero_backend.schemas.evaluations import EvaluationRequest
 from shero_backend.services import evaluation_service
 
 router = APIRouter(prefix="/admin/evaluations", tags=["admin evaluations"])
-def _reports():
-    """Read reports from the configured directory."""
-    return evaluation_service.list_reports(REPORTS_DIR)
 
 
 @router.post("/run")
@@ -29,12 +26,4 @@ def run_evaluation(request: EvaluationRequest, auth: Annotated[AuthContext, Depe
 
 @router.get("/reports")
 def list_reports(auth: Annotated[AuthContext, Depends(current_admin)]):
-    return _reports()
-
-
-@router.get("/reports/latest")
-def latest_report(auth: Annotated[AuthContext, Depends(current_admin)]):
-    reports = _reports()
-    if not reports:
-        raise HTTPException(404, "No evaluation reports found")
-    return reports[0]
+    return evaluation_service.list_reports(REPORTS_DIR)

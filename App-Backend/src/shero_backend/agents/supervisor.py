@@ -6,7 +6,7 @@ from shero_backend.agents.llm import extract_text, get_llm
 from shero_backend.agents.prompts import OUT_OF_SCOPE_REPLY, SYSTEM
 from shero_backend.agents.tool_definitions import TOOLS
 from shero_backend.config.genai import ModelUnavailable
-from shero_backend.services.intents import valid_intent
+from shero_backend.config.intent_labels import INTENTS
 
 TOOL_NAMES = {tool.name for tool in TOOLS}
 DIRECT = {
@@ -15,6 +15,11 @@ DIRECT = {
     "reply": "Could you clarify what you need?",
     "intent": "unknown",
 }
+
+
+def _valid_intent(value: object) -> str:
+    """Return a known intent label or fall back to unknown."""
+    return value if isinstance(value, str) and value in INTENTS else "unknown"
 
 
 def _parse_response(text):
@@ -74,7 +79,7 @@ def _handle_reply(ai_msg, results):
     if not isinstance(parsed_reply, str):
         return {**DIRECT, "reply": text or DIRECT["reply"]}
 
-    intent = valid_intent(parsed.get("intent"))
+    intent = _valid_intent(parsed.get("intent"))
     reply = OUT_OF_SCOPE_REPLY if intent == "unsupported" else parsed_reply.strip() or DIRECT["reply"]
     return {**DIRECT, "intent": intent, "reply": reply}
 
@@ -94,7 +99,7 @@ def _prepare_tools(state, calls):
         ):
             continue
 
-        intent = valid_intent(arguments.get("intent"))
+        intent = _valid_intent(arguments.get("intent"))
         if intent == "unsupported":
             return {**DIRECT, "intent": intent, "reply": OUT_OF_SCOPE_REPLY}
 

@@ -43,7 +43,7 @@ def test_tc_wfl_002_multi_turn_chat_and_history(test_env, monkeypatch):
     """TC-WFL-002: Start conversation, send follow-up, list conversations, read history.
 
     What we are testing:
-        POST /chat, POST /conversations/{id}/messages, GET /conversations,
+        POST /chat, GET /conversations,
         and GET /conversations/{id}/messages.
     Input:
         Turn 1: "What is your return policy?", Turn 2: "How many days do I have?"
@@ -63,13 +63,13 @@ def test_tc_wfl_002_multi_turn_chat_and_history(test_env, monkeypatch):
 
     monkeypatch.setattr("shero_backend.agents.supervisor.get_llm", lambda: StubLLM())
 
-    t1 = client.post("/chat", json={"message": "What is your return policy?"}, headers=auth_header(tok))
+    t1 = client.post("/chat", json={"message": "What is your return policy?", "stream": False}, headers=auth_header(tok))
     assert t1.status_code == 200
     conv_id = t1.json()["conversation_id"]
 
     t2 = client.post(
-        f"/conversations/{conv_id}/messages",
-        json={"message": "How many days do I have?"},
+        "/chat",
+        json={"conversation_id": conv_id, "message": "How many days do I have?", "stream": False},
         headers=auth_header(tok),
     )
     assert t2.status_code == 200
@@ -111,8 +111,8 @@ def test_tc_wfl_003_chatbot_ticket_escalation_and_confirmation(test_env, monkeyp
                 tool_calls=[{
                     "name": "create_ticket",
                     "args": {
-                        "category": "damaged_item",
-                        "description": "Item arrived cracked",
+                        "category": "Product issue",
+                        "summary": "The customer received a cracked item and requests a replacement.",
                         "contact_channel": "email",
                     },
                 }],
@@ -120,14 +120,14 @@ def test_tc_wfl_003_chatbot_ticket_escalation_and_confirmation(test_env, monkeyp
 
     monkeypatch.setattr("shero_backend.agents.supervisor.get_llm", lambda: EscalatingLLM())
 
-    turn1 = client.post("/chat", json={"message": "Open a ticket for damaged item via email"}, headers=auth_header(tok))
+    turn1 = client.post("/chat", json={"message": "Open a ticket for damaged item via email", "stream": False}, headers=auth_header(tok))
     assert turn1.status_code == 200
     assert "reply yes to submit or no to cancel" in turn1.json()["answer"].lower()
     conv_id = turn1.json()["conversation_id"]
 
     turn2 = client.post(
-        f"/conversations/{conv_id}/messages",
-        json={"message": "yes"},
+        "/chat",
+        json={"conversation_id": conv_id, "message": "yes", "stream": False},
         headers=auth_header(tok),
     )
     assert turn2.status_code == 200
@@ -138,8 +138,8 @@ def test_tc_wfl_003_chatbot_ticket_escalation_and_confirmation(test_env, monkeyp
     assert len(tickets.json()) == 1
 
     turn3 = client.post(
-        f"/conversations/{conv_id}/messages",
-        json={"message": "Hello?"},
+        "/chat",
+        json={"conversation_id": conv_id, "message": "Hello?", "stream": False},
         headers=auth_header(tok),
     )
     assert turn3.status_code == 200

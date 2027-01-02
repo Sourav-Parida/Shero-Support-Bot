@@ -2,7 +2,7 @@
 
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from shero_backend.agents import tool_definitions
-from shero_backend.services.intents import INTENTS
+from shero_backend.config.intent_labels import INTENTS
 
 
 def test_schemas_include_valid_intents_and_hide_customer_context():

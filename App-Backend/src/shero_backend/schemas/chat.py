@@ -8,9 +8,3 @@ class ChatRequest(BaseModel):
     conversation_id: str | None = None
     stream: bool = True
     order_id: str | None = None
-
-
-class MessageRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=4000)
-    stream: bool = True
-    order_id: str | None = None

@@ -198,8 +198,8 @@ def test_chat_boundaries_and_llm_failure_fallback(test_env, monkeypatch):
 
     # Boundary 4000 chars + multi-turn follow-up
     ok_4000 = client.post(
-        f"/conversations/{conv_id}/messages",
-        json={"message": "x" * 4000},
+        "/chat",
+        json={"conversation_id": conv_id, "message": "x" * 4000},
         headers=_auth_header(u1_tok),
     )
     assert ok_4000.status_code == 200
@@ -211,8 +211,8 @@ def test_chat_boundaries_and_llm_failure_fallback(test_env, monkeypatch):
 
     # Streaming NDJSON
     stream_resp = client.post(
-        f"/conversations/{conv_id}/messages",
-        json={"message": "Hello", "stream": True},
+        "/chat",
+        json={"conversation_id": conv_id, "message": "Hello", "stream": True},
         headers=_auth_header(u1_tok),
     )
     assert stream_resp.status_code == 200

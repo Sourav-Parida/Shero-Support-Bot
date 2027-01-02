@@ -18,7 +18,6 @@ BACKEND_SRC = Path(__file__).resolve().parents[1] / "App-Backend" / "src"
 if str(BACKEND_SRC) not in sys.path:
     sys.path.insert(0, str(BACKEND_SRC))
 
-from shero_backend.agents import graph as graph_module  # noqa: E402
 from shero_backend.agents import nodes as nodes_module  # noqa: E402
 from shero_backend.api.main import app  # noqa: E402
 from shero_backend.api.routes.auth import get_db  # noqa: E402
@@ -68,9 +67,9 @@ def test_env(tmp_path, monkeypatch):
 
     app.dependency_overrides[get_db] = override_get_db
     monkeypatch.setattr(nodes_module, "_chat_session_factory", TestingSessionLocal)
-    orig_build_chat = graph_module.build_chat_graph
+    orig_build_chat = chat_service.build_chat_graph
     monkeypatch.setattr(
-        graph_module,
+        chat_service,
         "build_chat_graph",
         lambda cp, start_review, allowed_orders=None, session_factory=TestingSessionLocal: orig_build_chat(
             cp, start_review, allowed_orders=allowed_orders, session_factory=TestingSessionLocal
