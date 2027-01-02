@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "generated_at": "2027-01-02T16:20:44.081074+00:00",
+  "source": "evaluation_golden_dataset/cases.json",
+  "sample_count": 26,
+  "retrieval": {
+    "keyword": {
+      "successful_queries": 26,
+      "recall_at_1": 0.5769,
+      "recall_at_3": 0.7308,
+      "recall_at_5": 0.7692,
+      "precision_at_5": 0.1538,
+      "mrr_at_5": 0.6615,
+      "ndcg_at_5": 0.6889,
+      "mean_seconds": null
+    },
+    "semantic": {
+      "successful_queries": 0,
+      "recall_at_1": null,
+      "recall_at_3": null,
+      "recall_at_5": null,
+      "precision_at_5": null,
+      "mrr_at_5": null,
+      "ndcg_at_5": null,
+      "mean_seconds": null
+    },
+    "hybrid": {
+      "successful_queries": 0,
+      "recall_at_1": null,
+      "recall_at_3": null,
+      "recall_at_5": null,
+      "precision_at_5": null,
+      "mrr_at_5": null,
+      "ndcg_at_5": null,
+      "mean_seconds": null
+    }
+  },
+  "answer_quality": {
+    "judged_count": 0,
+    "correctness": null,
+    "faithfulness": null,
+    "relevance": null,
+    "mean_answer_seconds": null
+  },
+  "intent_distribution": null,
+  "route_distribution": {
+    "unknown": 26
+  },
+  "resolution_rate": null,
+  "fallback_rate": null,
+  "escalation_count": null,
+  "unresolved_requests": null,
+  "observed_counts": {
+    "without_faq_sources": 26,
+    "ticket_draft_routes": 0,
+    "queries_with_errors": 0
+  },
+  "metric_notes": {
+    "rates": "Quality scores range from 0 to 1. Latency is in seconds.",
+    "intent_distribution": "Intent labels are not recorded in these results.",
+    "resolution_rate": "Confirmed customer resolution is not recorded.",
+    "fallback_rate": "Fallback events are not recorded. Missing FAQ sources alone do not establish fallback.",
+    "escalation_count": "Completed ticket escalations are not recorded. Ticket draft routes are shown separately.",
+    "unresolved_requests": "Customer outcomes are not recorded.",
+    "scope": "Standalone TF-IDF baseline, not the production keyword retriever or generated answers."
+  },
+  "evaluation_type": "offline"
+}

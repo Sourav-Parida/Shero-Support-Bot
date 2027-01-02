@@ -7,6 +7,8 @@ import sys
 import threading
 from pathlib import Path
 
+from shero_backend.rag_eval.runner import PREREQUISITE_EXIT
+
 logger = logging.getLogger(__name__)
 _run_lock = threading.Lock()
 
@@ -36,6 +38,9 @@ def run_evaluation(kind: str, reports_dir: Path, run=subprocess.run) -> dict:
                             capture_output=True, text=True, timeout=3600, check=False)
         except subprocess.TimeoutExpired as exc:
             raise TimeoutError("Evaluation timed out") from exc
+        if completed.returncode == PREREQUISITE_EXIT:
+            raise ValueError(completed.stderr.strip().splitlines()[-1] if completed.stderr.strip()
+                             else "An evaluation prerequisite is unavailable")
         if completed.returncode != 0:
             logger.error("Evaluation failed (%s): %s", kind, completed.stderr[-4000:])
             raise ValueError("Evaluation failed; check the backend logs and prerequisites")

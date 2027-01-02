@@ -59,7 +59,9 @@ def _restore_session_from_cookie(expected_portal: str) -> bool:
         portal=expected_portal,
     )
     if not refresh_res.get("ok"):
-        clear_refresh_cookie()
+        if refresh_res.get("status_code") == 401:
+            clear_refresh_cookie()
+            st.session_state["_session_sign_in_error"] = "Invalid or expired credentials. Please sign in again."
         return False
 
     access_token = str(refresh_res.get("access_token", ""))
@@ -78,6 +80,7 @@ def _restore_session_from_cookie(expected_portal: str) -> bool:
         user_data = user_res
 
     st.session_state["portal"] = expected_portal
+    st.session_state.pop("_previous_access_token", None)
     st.session_state["access_token"] = access_token
     st.session_state["refresh_token"] = new_refresh
     st.session_state["user"] = user_data
@@ -113,6 +116,8 @@ def _render_portal_page(portal: str) -> None:
     if (not access_token or active_portal != portal) and (
         cleared_cookie or not _restore_session_from_cookie(expected_portal=portal)
     ):
+        if message := st.session_state.pop("_session_sign_in_error", None):
+            st.error(message)
         render_login_view(portal=portal)
         return
     current_access_token()

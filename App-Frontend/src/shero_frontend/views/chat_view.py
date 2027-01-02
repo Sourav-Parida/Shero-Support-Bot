@@ -3,7 +3,7 @@ from typing import Any
 
 import streamlit as st
 
-from shero_frontend.auth_session import current_access_token
+from shero_frontend.auth_session import current_access_token, refresh_after_unauthorized
 
 from shero_frontend.api_client import (
     create_ticket,
@@ -58,6 +58,7 @@ def _run_streaming_chat_job(
         elif event_name == "failed":
             return {
                 "ok": False,
+                "status_code": event.get("status_code"),
                 "error_code": str(event.get("error_code", "ERROR")),
                 "message": str(event.get("error", "Request failed")),
                 "correlation_id": str(event.get("correlation_id", "")),
@@ -109,6 +110,16 @@ def _poll_pending_chat() -> None:
     reply = _resolve_future_result(future)
     record_correlation_id(reply)
     if not reply.get("ok"):
+        if reply.get("status_code") == 401:
+            if not pending_job.get("retried") and (args := pending_job.get("request")):
+                if token := refresh_after_unauthorized(args["access_token"]):
+                    args = {**args, "access_token": token}
+                    pending_job.update(request=args, retried=True,
+                                       future=get_chat_executor().submit(_run_streaming_chat_job, **args))
+                    st.session_state["pending_chat_job"] = pending_job
+                    st.rerun(scope="app")
+                    return
+            reply["message"] = "The session could not authorize this request."
         st.session_state["pending_chat_error"] = reply
         st.rerun(scope="app")
         return
@@ -384,19 +395,15 @@ def render_chat_view() -> None:
     if prompt:
         steps: list[dict[str, str]] = []
         steps_lock = threading.Lock()
-        future = get_chat_executor().submit(
-            _run_streaming_chat_job,
-            access_token=current_access_token(),
-            message=prompt,
-            conversation_id=conversation_id or None,
-            steps=steps,
-            steps_lock=steps_lock,
-            order_id=selected_order_id if has_activity else None,
-        )
+        request = {"access_token": current_access_token(), "message": prompt,
+                   "conversation_id": conversation_id or None, "steps": steps, "steps_lock": steps_lock,
+                   "order_id": selected_order_id if has_activity else None}
+        future = get_chat_executor().submit(_run_streaming_chat_job, **request)
         st.session_state["pending_chat_job"] = {
             "prompt": prompt,
             "conversation_id": conversation_id,
             "future": future,
+            "request": request,
             "steps": steps,
             "steps_lock": steps_lock,
         }

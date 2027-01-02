@@ -115,6 +115,8 @@ def render_health_status() -> None:
 
 
 def _clear_auth_session() -> None:
+    st.session_state.pop("_previous_access_token", None)
+    st.session_state.pop("pending_chat_job", None)
     st.session_state["portal"] = ""
     st.session_state["access_token"] = ""
     st.session_state["refresh_token"] = ""

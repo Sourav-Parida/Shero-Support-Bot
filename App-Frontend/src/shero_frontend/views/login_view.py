@@ -11,6 +11,7 @@ def _save_auth_session(
     refresh_token: str,
     user: dict[str, object],
 ) -> None:
+    st.session_state.pop("_previous_access_token", None)
     st.session_state["portal"] = portal
     st.session_state["access_token"] = access_token
     st.session_state["refresh_token"] = refresh_token
