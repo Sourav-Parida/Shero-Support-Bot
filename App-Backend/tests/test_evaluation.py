@@ -1,9 +1,49 @@
 import unittest
 import json
+from types import SimpleNamespace
 
 import httpx
+import pytest
 
 from shero_backend.rag_eval.evaluate import TfidfBaseline, evaluate, load_cases, load_faqs, metrics
+
+
+def test_expanded_builds_temporary_index_and_saves_report(tmp_path, monkeypatch):
+    from shero_backend.rag.ingestion import faq_pipeline
+    from shero_backend.rag_eval import live_evaluation, runner
+
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setattr(runner, "REPORTS_DIR", tmp_path)
+    monkeypatch.setattr(faq_pipeline, "generate_embeddings", lambda chunks: [[1.0, 0.0] for _ in chunks])
+
+    def run(*, cases, index_dir):
+        assert index_dir != live_evaluation.CHROMA_DIR
+        assert faq_pipeline.faq_index_count(index_dir) >= len(cases)
+        return [{"retrieval": {}, "scores": {"correctness": 1}} for _ in cases]
+
+    monkeypatch.setattr(live_evaluation, "run", run)
+    report = json.loads(runner.run_evaluation("expanded").read_text(encoding="utf-8"))
+    assert report["sample_count"] > 0
+    assert report["answer_quality"]["judged_count"] == report["sample_count"]
+
+
+def test_expanded_embedding_failure_reports_safe_provider_status(tmp_path, monkeypatch):
+    from google.genai.errors import ClientError
+    from shero_backend.rag.ingestion import faq_pipeline
+    from shero_backend.rag_eval import runner
+    from shero_backend.services import evaluation_service
+
+    def fail(*args, **kwargs):
+        raise ClientError(429, {"error": {"message": "private provider response"}})
+
+    monkeypatch.setattr(faq_pipeline, "ingest_faq", fail)
+    with pytest.raises(runner.EvaluationPrerequisiteError, match=r"Gemini embedding index \(HTTP 429\)") as failure:
+        runner.build_expanded_index(tmp_path)
+    assert "private" not in str(failure.value)
+    result = SimpleNamespace(returncode=runner.PREREQUISITE_EXIT, stderr=f"{failure.value}\n")
+    with pytest.raises(ValueError, match=r"Gemini embedding index \(HTTP 429\)"):
+        evaluation_service.run_evaluation("expanded", tmp_path, run=lambda *args, **kwargs: result)
 
 
 def test_groq_judge_uses_configured_model_and_parses_scores(monkeypatch):
