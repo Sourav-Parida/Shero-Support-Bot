@@ -1,6 +1,28 @@
 import unittest
+import json
+
+import httpx
 
 from shero_backend.rag_eval.evaluate import TfidfBaseline, evaluate, load_cases, load_faqs, metrics
+
+
+def test_groq_judge_uses_configured_model_and_parses_scores(monkeypatch):
+    """Verify the request and response contract without calling Groq."""
+    from shero_backend.rag_eval.live_evaluation import judge_answer
+
+    monkeypatch.setenv("GROQ_EVAL_MODEL", "test-judge")
+    scores = {"correctness": 1, "faithfulness": 0, "relevance": 1}
+
+    def respond(request):
+        assert str(request.url) == "https://api.groq.com/openai/v1/chat/completions"
+        payload = json.loads(request.content)
+        assert payload["model"] == "test-judge"
+        assert payload["response_format"] == {"type": "json_object"}
+        assert "Approved answer" in payload["messages"][0]["content"]
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(scores)}}]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        assert judge_answer(client, "Question", "Generated answer", ["Approved answer"], []) == scores
 
 
 class RetrievalEvaluationTests(unittest.TestCase):
