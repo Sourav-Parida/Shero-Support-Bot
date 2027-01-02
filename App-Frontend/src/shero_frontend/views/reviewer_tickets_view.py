@@ -23,7 +23,6 @@ from shero_frontend.helpers import (
 REVIEWER_STATUSES = [
     "assigned",
     "reassigned",
-    "in_review",
     "pending_customer",
     "pending_action",
     "resolved",
@@ -42,14 +41,11 @@ DECISIONS = [
 def _compute_kpis(tickets: list[dict[str, Any]]) -> dict[str, int]:
     counts = {
         "total": len(tickets),
-        "in_review": 0,
         "pending": 0,
         "published": 0,
     }
     for ticket in tickets:
         status = str(ticket.get("status", "")).lower()
-        if status == "in_review":
-            counts["in_review"] += 1
         if status in ("pending_customer", "pending_action"):
             counts["pending"] += 1
         if ticket.get("reply_published_at"):
@@ -220,11 +216,10 @@ def render_reviewer_tickets_view() -> None:
         all_tickets = []
 
     kpis = _compute_kpis(all_tickets)
-    k1, k2, k3, k4 = st.columns(4)
+    k1, k2, k3 = st.columns(3)
     k1.metric("Assigned Total", kpis["total"])
-    k2.metric("In Review", kpis["in_review"])
-    k3.metric("Pending", kpis["pending"])
-    k4.metric("Published", kpis["published"])
+    k2.metric("Pending", kpis["pending"])
+    k3.metric("Published", kpis["published"])
 
     st.divider()
 

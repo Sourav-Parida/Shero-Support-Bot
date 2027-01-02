@@ -80,7 +80,6 @@ def status_badge_style(status: str) -> tuple[BadgeColor, str]:
         "needs_review",
         "manual_review",
         "pending",
-        "in_review",
         "pending_customer",
         "pending_action",
     ):

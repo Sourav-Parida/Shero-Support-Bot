@@ -27,7 +27,6 @@ ADMIN_STATUSES = [
     "queued",
     "assigned",
     "reassigned",
-    "in_review",
     "pending_customer",
     "pending_action",
     "resolved",
@@ -38,7 +37,6 @@ OPEN_STATUSES = {
     "queued",
     "assigned",
     "reassigned",
-    "in_review",
     "pending_customer",
     "pending_action",
 }

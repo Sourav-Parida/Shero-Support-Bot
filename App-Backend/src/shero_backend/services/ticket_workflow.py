@@ -111,6 +111,11 @@ def update_admin_ticket(db: Session, ticket_id: str, actor_id: str, changes: dic
     ticket = get_ticket(db, ticket_id)
     if not changes or any(value is None for value in changes.values()):
         raise ValueError("Provide a status, decision, or published_reply")
+    if "status" in changes and changes["status"] not in {
+        "queued", "assigned", "reassigned", "pending_customer",
+        "pending_action", "resolved", "rejected",
+    }:
+        raise ValueError("Invalid ticket status")
     if "published_reply" in changes:
         if ticket.reply_published_at is None:
             raise RuntimeError("Reply has not been published")
