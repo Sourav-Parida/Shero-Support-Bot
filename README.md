@@ -49,21 +49,15 @@ Edit the root `.env`:
 
 Restart the backend after changing environment settings.
 
-### 2. Prepare the database and FAQ index
+### 2. Prepare the database
 
-With Gemini embedding access, load the synthetic SQLite seed data and index `faq.csv` into ChromaDB (existing IDs are left unchanged and a populated FAQ collection is skipped):
+Load the synthetic CSV data into an empty SQLite database:
 
 ```powershell
 uv run python App-Backend/scripts/ingest_all.py
 ```
 
-Without embedding API access, seed SQLite only:
-
-```powershell
-uv run python App-Backend/scripts/ingest_all.py --skip-faq-index
-```
-
-The `--skip-faq-index` flag does not delete an existing ChromaDB index. Offline keyword search uses the local index when available and reads `faq.csv` otherwise. Run normal ingestion later when embedding access is available.
+The script does not build the FAQ index. FAQ keyword search can use `faq.csv`; to build the index, use the admin FAQ indexing API described in the [backend README](App-Backend/README.md). Running ingestion again against a populated database can fail on duplicate IDs; reset first if you want to reload the seed data.
 
 The SQLite database lives at `App-Backend/data/shero_support.db`; FAQ vectors live in `App-Backend/data/faq_index/`.
 

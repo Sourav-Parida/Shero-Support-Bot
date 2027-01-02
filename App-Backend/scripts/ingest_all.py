@@ -1,6 +1,5 @@
-"""Load the project's synthetic CSV data and initialize the FAQ Chroma index."""
+"""Load the project's synthetic CSV data into an empty database."""
 import csv
-import argparse
 import sys
 from datetime import date, datetime
 from decimal import Decimal
@@ -14,7 +13,7 @@ from shero_backend.config.ids import valid_id
 
 from shero_backend.config.settings import (
     DATABASE_PATH, USERS_CSV_PATH, ORDERS_CSV_PATH, CONVERSATIONS_CSV_PATH,
-    MESSAGES_CSV_PATH, TICKETS_CSV_PATH, USER_SESSIONS_CSV_PATH, FAQ_CSV_PATH, CHROMA_DIR,
+    MESSAGES_CSV_PATH, TICKETS_CSV_PATH, USER_SESSIONS_CSV_PATH,
 )
 
 from shero_backend.models.conversation import Conversation, Message
@@ -22,13 +21,12 @@ from shero_backend.models.order import Order
 from shero_backend.models.ticket import Ticket
 from shero_backend.models.user import User, UserSession
 from shero_backend.repositories.database import init_db, make_engine
-from shero_backend.rag.ingestion.faq_pipeline import ingest_faq
 from shero_backend.services.conversation_summary import summarize_conversation
 from shero_backend.services.customer_ticket_service import normalize_summary, ticket_category, ticket_description
 
 
 def import_table(model, path, db_path, id_field="id", prepare=None, dates=(), session=None):
-    """Insert new CSV rows; existing IDs are left unchanged."""
+    """Insert CSV rows into the database."""
     with Path(path).open(newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
         if not reader.fieldnames or len(reader.fieldnames) != len(set(reader.fieldnames)):
@@ -48,8 +46,6 @@ def import_table(model, path, db_path, id_field="id", prepare=None, dates=(), se
             for row in rows:
                 if None in row or any(value is None for value in row.values()):
                     raise ValueError(f"Invalid row in {path}")
-                if db.get(model, row[id_field]) is not None:
-                    continue
                 row = {key: value if value != "" else None for key, value in row.items()}
                 for field in dates:
                     if row.get(field):
@@ -136,32 +132,16 @@ def import_user_sessions(input_path=USER_SESSIONS_CSV_PATH, db_path=DATABASE_PAT
     """Import the demo session rows; live sessions are created by login."""
     return import_table(UserSession, input_path, db_path, dates=("created_at", "expires_at", "revoked_at"), session=session)
 
-def ingest_all(db_path=DATABASE_PATH, chroma_dir=CHROMA_DIR, *, index_faq=True):
-    """Load missing synthetic rows and index FAQs only when Chroma is empty."""
-    engine = make_engine(db_path)
+if __name__ == "__main__":
+    engine = make_engine(DATABASE_PATH)
     try:
         init_db(engine)
         with Session(engine) as db, db.begin():
-            tables = {name: function(db_path=db_path, session=db) for name, function in (
-                ("Users", import_users), ("Orders", import_orders),
-                ("Conversations", import_conversations), ("Messages", import_messages),
-                ("Tickets", import_tickets), ("User sessions", import_user_sessions),
-            )}
-        if index_faq:
-            with Path(FAQ_CSV_PATH).open(encoding="utf-8-sig") as faq_file:
-                faq_result = ingest_faq(
-                    faq_file.read(), skip_if_indexed=True, index_dir=chroma_dir
-                )
-        else:
-            faq_result = {"skipped": True, "reason": "FAQ indexing disabled; keyword search can use the CSV"}
-        return {**tables, "FAQ index": faq_result}
+            print(f"Users: {import_users(session=db)}")
+            print(f"Orders: {import_orders(session=db)}")
+            print(f"Conversations: {import_conversations(session=db)}")
+            print(f"Messages: {import_messages(session=db)}")
+            print(f"Tickets: {import_tickets(session=db)}")
+            print(f"User sessions: {import_user_sessions(session=db)}")
     finally:
         engine.dispose()
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Ingest synthetic data and optionally build the FAQ index.")
-    parser.add_argument("--skip-faq-index", action="store_true", help="Skip remote embeddings for offline setup")
-    args = parser.parse_args()
-    for name, count in ingest_all(index_faq=not args.skip_faq_index).items():
-        print(f"{name}: {count}")

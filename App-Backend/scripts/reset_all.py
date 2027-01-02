@@ -32,7 +32,7 @@ def reset_all(db_path=DATABASE_PATH, chroma_dir=CHROMA_DIR):
     else:
         print(f"Chroma directory does not exist: {chroma_path}")
 
-    print("Reset complete. Run ingest_all.py to reload seed data, initialize the schema, and rebuild the FAQ index.")
+    print("Reset complete. Run ingest_all.py to reload seed data and initialize the schema.")
 
 
 if __name__ == "__main__":
